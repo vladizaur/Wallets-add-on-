@@ -17,7 +17,7 @@ One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) again
 |---|---|---|---|---|
 | G1 | Look at 3 card designs per brand in the main chat and pick one | Pictures shown; card has top counters: items had from them, items on this ticket, points to reward; stamp row; QR | user's pick, written here | PASS: Luluz A3 Hanko Seals, SNAQ B3 Counter Board (design/CHOSEN.md) |
 | G2 | Open Luluz sign-up page, type test name + email, tick consent, tap Add to Apple Wallet | customer row in Supabase; a .pkpass downloads and its signature checks out | DB row + signature check output; real iPhone open = user | |
-| G3 | Staff scanner: scan test customer's QR, pick 2 matcha + 1 cookie, save | one ticket row holding 3 items; stamps +2 (only matcha counts) | DB rows shown | |
+| G3 | Staff scanner: scan test customer's QR, pick 2 matcha + 1 cookie, save | one ticket row holding 3 items; stamps +2 (only matcha counts) | DB rows shown | PASS locally 6/6 (stage 3); camera scan untested, live run in G9 |
 | G4 | Right after G3, look at the Apple pass | updated pass shows items had = 3, this ticket = 3, "6 more to a free matcha"; Apple push sent (log status 200) | pass JSON + push log; card changing on iPhone = user | |
 | G5 | Same as G2-G4 with Add to Google Wallet | Google loyalty object shows the same numbers after the ticket | Google API GET output | |
 | G6 | Be within 100 m of Luluz / SNAQ | pass holds the shop's coordinates, max 100 m, text "Come try a matcha" / SNAQ text | pass JSON shown; lock-screen pop near the shop = user only (iOS decides when) | |
@@ -32,9 +32,9 @@ One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) again
 |---|---|---|---|---|---|---|
 | 1 | Card looks: 3 designs per brand as pictures, user picks | G1 | design/ | brand assets (placeholders ok) | done: user picked A3 (Luluz) + B3 (SNAQ), merged a43bd28 | |
 | 2 | Research: Romanian competition, prices, gig plan; check current iOS/Google rules for location pop-ups | G10 (+ facts for G6) | research/ | none, side by side with 1 | done, merged 2f474f8 | |
-| 3 | Core: Supabase tables, sign-up page, staff scanner with many products per ticket, rewards, web fallback card | G3, G7 (web), G8 (data) | app/, supabase/ | none | building (WALLET 7) | |
-| 4 | Apple Wallet: signed pass, update service, push, 100 m location | G2, G4, G6, G7 | app/wallet/apple/ | 1, 3, Apple certificate | waiting | |
-| 5 | Google Wallet: loyalty class/object, updates, location | G5, G6 | app/wallet/google/ | 1, 3, Google issuer account; side by side with 4 | waiting | |
+| 3 | Core: Supabase tables, sign-up page, staff scanner with many products per ticket, rewards, web fallback card | G3, G7 (web), G8 (data) | app/, supabase/ | none | done, merged 0a94063 (G3, G7 web 11/11, G8 data 20/20 locally) | |
+| 4 | Apple Wallet: signed pass, update service, push, 100 m location | G2, G4, G6, G7 | app/wallet/apple/ | 1, 3, Apple certificate | building (WALLET 8), test cert until the real one | |
+| 5 | Google Wallet: loyalty class/object, updates, location | G5, G6 | app/wallet/google/ | 1, 3, Google issuer account; side by side with 4 | building (WALLET 9), mock API until issuer account | |
 | 6 | Owner dashboard, both brands set up, deploy to Vercel, live run of all asks | G8, G9, G11 | app/dashboard/, scripts/golden | 4, 5 | waiting | |
 
 ## Cost
@@ -68,9 +68,9 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 | WALLET {n} · spare (never started) | local_cc479f70-a537-43c5-bca6-9676f9514b03 | spare | wallet-4-spare | waiting |
 | WALLET 5 · card looks | local_ba9f15a2-32f8-497f-a732-6e7c643f5fd9 | stage 1 | claude/wallet-5-spare-fa2d71 | merged, archived |
 | WALLET 6 · competitor research (done) | local_b1a8f9e6-fb41-4d7b-9912-c6d8d97991fd | stage 2 | claude/wallet-6-spare-92a356 | merged, archived |
-| WALLET 7 · core app | local_de4db5c3-ee4b-4726-8264-e4b9a4856284 | stage 3 | claude/wallet-7-spare-920d29 | building |
-| WALLET 8 · spare | local_0089f7fd-1209-479c-865d-91d3c2ae5c1a | spare | wallet-8-spare | waiting |
-| WALLET 9 · spare | local_356a3791-402b-4004-a53a-6bf3ef9b2cde | spare | wallet-9-spare | waiting |
+| WALLET 7 · core app (done) | local_de4db5c3-ee4b-4726-8264-e4b9a4856284 | stage 3 | claude/wallet-7-spare-920d29 | merged, archived |
+| WALLET 8 · Apple Wallet | local_0089f7fd-1209-479c-865d-91d3c2ae5c1a | stage 4 | claude/wallet-8-spare-feb8db | building |
+| WALLET 9 · Google Wallet | local_356a3791-402b-4004-a53a-6bf3ef9b2cde | stage 5 | claude/wallet-9-spare-d1163d | building |
 | WALLET 10 · spare | local_8e72e0fb-42b8-43fa-981b-198527b64ac4 | spare | wallet-10-spare | waiting |
 | WALLET 11 · spare | local_d6bca697-1a74-46f2-ad73-2ecd27ea71a0 | spare | wallet-11-spare | waiting |
 | WALLET 12 · spare | local_5e0bcb16-dec0-4b6f-a456-7a30d8c0bbc1 | spare | wallet-12-spare | waiting |
@@ -90,6 +90,7 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 - Wallet allows the logo only at top left; counters sit as near as Wallet allows. Monospace text and stamps must be drawn into the strip image, redrawn per stamp count.
 
 ## Needs the user
+- Before go-live: change the dev staff PINs (Luluz 111111, SNAQ 222222); give the real SNAQ Bar coordinates.
 - Apple Developer account ($99/year, approval can take 1-2 days): start now, it blocks stage 4.
 - Google Pay & Wallet Console issuer account (free): blocks stage 5.
 - Logos, colours, a photo per brand (placeholders until then); exact SNAQ Bar address; reward rules (e.g. 8 matcha -> 1 free; which products count); spelling "Luluz" or "Lulu's".
@@ -100,3 +101,4 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 2026-12-12: 1/11 pass (G10). Stage 2 merged; research page published privately.
 2026-12-12: 1/11 pass. 12 designs shown to user; stage 3 started in WALLET 7.
 2026-12-12: 2/11 pass (G1, G10). Picks: Luluz A3, SNAQ B3.
+2026-12-12: 3/11 pass (G1, G3, G10). Stage 3 merged; stages 4 and 5 started side by side (WALLET 8, 9).
