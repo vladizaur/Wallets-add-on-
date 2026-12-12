@@ -44,3 +44,25 @@ export async function staffFor(slug: string): Promise<StaffSession | null> {
   const s = decodeSession((await cookies()).get(COOKIE)?.value);
   return s && s.slug === slug ? s : null;
 }
+
+// Owner session (dashboard): a separate cookie, 8 hours. The signed body carries
+// kind: 'owner', so a staff cookie can never pass as an owner cookie.
+const OWNER_COOKIE = 'wallet_owner';
+type OwnerSession = StaffSession & { kind: 'owner' };
+
+export async function setOwnerCookie(s: StaffSession) {
+  const o: OwnerSession = { ...s, kind: 'owner' };
+  (await cookies()).set(OWNER_COOKIE, encodeSession(o), {
+    httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 8 * 3600,
+  });
+}
+
+export async function clearOwnerCookie() {
+  (await cookies()).delete(OWNER_COOKIE);
+}
+
+/** The owner session, only if it is an owner cookie for the business in the URL. */
+export async function ownerFor(slug: string): Promise<StaffSession | null> {
+  const s = decodeSession((await cookies()).get(OWNER_COOKIE)?.value) as OwnerSession | null;
+  return s && s.kind === 'owner' && s.slug === slug ? s : null;
+}

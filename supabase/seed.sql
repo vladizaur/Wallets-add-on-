@@ -1,6 +1,6 @@
 -- WALLET stage 3 seed. EVERYTHING BELOW IS A PLACEHOLDER until the owners confirm:
 -- reward rules, product lists, colours, coordinates (SNAQ Bar address unknown)
--- and the dev staff PINs (replace before going live).
+-- (dev staff PINs are in seed-dev.sql, local only).
 insert into businesses (slug, name, brand, stamps_needed, reward_text, stamp_item_label,
                         latitude, longitude, max_distance_m, nearby_message, rules_are_placeholder)
 values
@@ -30,9 +30,5 @@ join (values
 ) as p(slug, name, counts, sort) on p.slug = b.slug
 on conflict (business_id, name) do nothing;
 
--- Dev-only staff PINs (placeholder): Luluz 111111, SNAQ 222222.
-insert into staff (business_id, name, pin_hash)
-select b.id, 'Dev staff', crypt(s.pin, gen_salt('bf'))
-from businesses b
-join (values ('luluz', '111111'), ('snaq', '222222')) as s(slug, pin) on s.slug = b.slug
-where not exists (select 1 from staff x where x.business_id = b.id and x.name = 'Dev staff');
+-- Staff and owner PINs are NOT seeded here: run `node supabase/set-pins.mjs`
+-- (PINs from env). Dev PINs live in seed-dev.sql, applied only to a local database.
