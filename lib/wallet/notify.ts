@@ -1,5 +1,6 @@
 import type { CardState } from '../cardState';
 import { pushApple } from './apple/push';
+import { notifyGoogle } from './google/notify';
 
 export type CardChange = {
   reason: 'signup' | 'ticket' | 'redemption';
@@ -27,6 +28,12 @@ export async function notifyCardChanged(change: CardChange): Promise<void> {
   }
   // ---- end Apple Wallet ----
 
-  // ---- Google Wallet (stage 5): main chat adds `await updateGoogle(change)` here,
-  //      in its own try/catch like the Apple block above ----
+  // ---- Google Wallet (stage 5): PATCH the loyalty object (notifyGoogle never throws) ----
+  try {
+    const g = await notifyGoogle(change.customerId);
+    if (g.done === 'failed') console.error('[wallet notify] google failed', g.error);
+  } catch (e) {
+    console.error('[wallet notify] google failed', e);
+  }
+  // ---- end Google Wallet ----
 }

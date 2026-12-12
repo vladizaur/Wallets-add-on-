@@ -10,15 +10,26 @@
 // redemption. What it cannot prove: that Apple accepts the real signature, that APNs delivers
 // to a real iPhone, and how the pass looks / pops up on the lock screen. Those need the real
 // certificate and a phone.
+//
+// Live mode (GOLDEN_MODE=live, or any non-localhost URL; see mode.ts): no mock APNs. The app
+// pushes to the real APNs with the real Pass Type ID certificate. The test devices carry
+// made-up push tokens, so a working setup gets 400 BadDeviceToken back: that answer proves
+// APNs took the TLS client certificate and the topic (a bad cert gives 403, a network fault 0).
+// The bad token also unregisters the device, so the script registers it again where a later
+// check needs it, and the 410 test is skipped. The signature is checked against the WWDR cert
+// from env (openssl -partial_chain), because the Apple root is not kept in this repo.
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import http2 from 'node:http2';
 import os from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
 import { loadEnv } from '../../supabase/env.mjs';
 import { readZip } from '../../lib/wallet/apple/zip.ts';
+import { readPem } from '../../lib/wallet/apple/config.ts';
+import { pgConfig } from '../../supabase/pg-config.mjs';
+import { startMockApns, GONE_PREFIX, type Push } from './apns-mock.ts';
+import { goldenLive, clearLocalRateHits } from './mode.ts';
 
 loadEnv();
 const BASE = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -28,8 +39,11 @@ const EMAIL = (tag: string) => `golden+apple${tag}-${RUN}@example.test`;
 const DEV = (tag: string) => `golden${RUN}${tag}`; // device library ids
 const PASS_TYPE = process.env.APPLE_PASS_TYPE_ID ?? '';
 const WS = `${BASE}/api/wallet/apple/v1`;
+const LIVE = goldenLive(BASE);
+// The app's own public URL, which it writes into pass.json.
+const APP_URL = (LIVE ? BASE : process.env.APP_URL ?? '').replace(/\/$/, '');
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client(pgConfig(process.env.DATABASE_URL));
 const results: { ask: string; name: string; ok: boolean }[] = [];
 let ask = '';
 const serials: string[] = [];
@@ -45,41 +59,21 @@ function rows(label: string, r: unknown[]) {
   if (r.length === 0) console.log('          (none)');
 }
 
-// ---------- mock APNs (records every push it gets) ----------
-type Push = { path: string; topic: string; body: string; clientCert: string; at: number };
-const pushes: Push[] = [];
-const GONE_PREFIX = 'gone'; // push tokens starting with this get 410 Unregistered, like a deleted pass
-function startMockApns(certDir: string, port: number) {
-  const read = (n: string) => fs.readFileSync(path.join(certDir, n));
-  const server = http2.createSecureServer({
-    key: read('server.key'), cert: read('server.pem'),
-    ca: [read('root.pem'), read('wwdr.pem')], requestCert: true, rejectUnauthorized: true,
-  });
-  server.on('stream', (stream, headers) => {
-    let body = '';
-    stream.setEncoding('utf8');
-    stream.on('data', (c) => { body += c; });
-    stream.on('end', () => {
-      const sock = stream.session?.socket as unknown as { getPeerCertificate?: () => { subject?: { CN?: string } } };
-      const p = String(headers[':path']);
-      pushes.push({ path: p, topic: String(headers['apns-topic'] ?? ''), body, clientCert: sock?.getPeerCertificate?.()?.subject?.CN ?? '', at: Date.now() });
-      const token = decodeURIComponent(p.split('/').pop() ?? '');
-      const gone = token.startsWith(GONE_PREFIX);
-      stream.respond({ ':status': gone ? 410 : 200, 'apns-id': crypto.randomUUID() });
-      stream.end(gone ? JSON.stringify({ reason: 'Unregistered', timestamp: Date.now() }) : '');
-    });
-  });
-  return new Promise<http2.Http2SecureServer>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, '127.0.0.1', () => resolve(server));
-  });
-}
-async function waitForPushes(token: string, count: number, ms = 5000) {
+// ---------- mock APNs (scripts/golden/apns-mock.ts records every push it gets) ----------
+let pushes: Push[] = [];
+let waitForPushes: (token: string, count: number, ms?: number) => Promise<Push[]>;
+
+/** Live mode: the app writes each APNs answer to apple_push_log; wait for `count` rows. */
+async function waitForLog(serial: string, count: number, ms = 15000) {
   const end = Date.now() + ms;
-  const mine = () => pushes.filter((p) => p.path === `/3/device/${token}`);
-  while (mine().length < count && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-  return mine();
+  for (;;) {
+    const r = (await db.query(`select reason, status, error from apple_push_log where serial = $1 order by created_at, status`, [serial])).rows;
+    if (r.length >= count || Date.now() > end) return r;
+    await new Promise((res) => setTimeout(res, 500));
+  }
 }
+/** What real APNs answers for a made-up token once the cert and topic are accepted. */
+const badToken = (l: any) => l?.status === 400 && /BadDeviceToken/.test(l?.error ?? '');
 
 // ---------- HTTP helpers ----------
 type Res = { status: number; body: any; text: string; headers: Headers; buf: Buffer };
@@ -140,12 +134,20 @@ async function tokenOf(serial: string): Promise<string> {
 
 // ---------- the asks ----------
 async function main() {
-  const certDir = process.env.APPLE_TEST_CERTS_DIR;
+  const certDir = process.env.APPLE_TEST_CERTS_DIR ?? '';
   const mockPort = Number(process.env.APPLE_MOCK_APNS_PORT || 0);
-  if (!PASS_TYPE || !process.env.APPLE_SIGNER_CERT_PEM) throw new Error('Apple is not configured in .env.local (run `npm run apple:test-certs`, then restart the app)');
-  if (!certDir || !mockPort) throw new Error('APPLE_TEST_CERTS_DIR / APPLE_MOCK_APNS_PORT missing: the golden needs the test PKI and the mock APNs');
-  const mock = await startMockApns(certDir, mockPort);
-  console.log(`apple golden run ${RUN} against ${BASE}; mock APNs on https://localhost:${mockPort} (pass type ${PASS_TYPE})\n`);
+  const wwdr = readPem(process.env.APPLE_WWDR_CERT_PEM);
+  let mock: Awaited<ReturnType<typeof startMockApns>> | null = null;
+  if (LIVE) {
+    if (!PASS_TYPE || !process.env.APPLE_TEAM_ID || !wwdr) throw new Error('live mode needs APPLE_PASS_TYPE_ID, APPLE_TEAM_ID and APPLE_WWDR_CERT_PEM, the same values the deployed app has');
+    console.log(`apple golden run ${RUN} against ${BASE}; live mode: real APNs, made-up push tokens (pass type ${PASS_TYPE})\n`);
+  } else {
+    if (!PASS_TYPE || !process.env.APPLE_SIGNER_CERT_PEM) throw new Error('Apple is not configured in .env.local (run `npm run apple:test-certs`, then restart the app)');
+    if (!certDir || !mockPort) throw new Error('APPLE_TEST_CERTS_DIR / APPLE_MOCK_APNS_PORT missing: the golden needs the test PKI and the mock APNs');
+    mock = await startMockApns(certDir, mockPort);
+    pushes = mock.pushes; waitForPushes = mock.waitFor;
+    console.log(`apple golden run ${RUN} against ${BASE}; mock APNs on https://localhost:${mockPort} (pass type ${PASS_TYPE})\n`);
+  }
 
   try {
     await db.connect();
@@ -190,26 +192,42 @@ async function main() {
       fs.writeFileSync(path.join(tmp, 'manifest.json'), p2.files.get('manifest.json')!);
       fs.writeFileSync(path.join(tmp, 'signature'), p2.files.get('signature')!);
       fs.writeFileSync(path.join(tmp, 'tampered.json'), tamper(p2.files.get('manifest.json')!.toString()));
+      // Mock mode checks the whole chain up to the test root. Live mode has no Apple root here
+      // (and macOS LibreSSL has no -partial_chain), so openssl checks only the signature and
+      // the chain to the WWDR cert from env is checked below with Node's X509Certificate.
+      const trust = LIVE ? ['-noverify'] : ['-CAfile', path.join(certDir, 'root.pem')];
       const verify = (content: string) => {
         try {
           const out = execFileSync('openssl', ['smime', '-verify', '-binary', '-inform', 'DER', '-in', path.join(tmp, 'signature'),
-            '-content', path.join(tmp, content), '-CAfile', path.join(certDir, 'root.pem'), '-purpose', 'any', '-out', '/dev/null'],
+            '-content', path.join(tmp, content), ...trust, '-purpose', 'any', '-out', '/dev/null'],
             { stdio: ['ignore', 'pipe', 'pipe'] });
           return { ok: true, msg: out.toString().trim() || 'Verification successful' };
         } catch (e: any) { return { ok: false, msg: String(e.stderr ?? e).split('\n')[0] }; }
       };
       const good = verify('manifest.json');
-      check('signature verifies (openssl smime -verify against the test root)', good.ok, good.msg);
+      check(`signature verifies (openssl smime -verify${LIVE ? ' -noverify: signature over the manifest' : ' against the test root'})`, good.ok, good.msg);
       const bad = verify('tampered.json');
       check('a changed manifest fails verification', !bad.ok, bad.msg);
       const signers = execFileSync('openssl', ['pkcs7', '-inform', 'DER', '-in', path.join(tmp, 'signature'), '-print_certs', '-noout'])
         .toString().split('\n').filter((l) => l.startsWith('subject=')).map((l) => l.replace('subject=', '').trim());
-      check('signature carries the Pass Type ID cert and the WWDR cert', signers.some((s) => s.includes(`Pass Type ID: ${PASS_TYPE}`)) && signers.some((s) => s.includes('WWDR')), signers);
+      if (LIVE) {
+        const pems = execFileSync('openssl', ['pkcs7', '-inform', 'DER', '-in', path.join(tmp, 'signature'), '-print_certs'])
+          .toString().match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
+        const certs = pems.map((p) => new crypto.X509Certificate(p));
+        const anchor = new crypto.X509Certificate(wwdr!);
+        const signer = certs.find((c) => c.subject.includes(`Pass Type ID: ${PASS_TYPE}`));
+        const now = Date.now();
+        check('signer cert is issued and signed by the WWDR cert from env, and is in date',
+          !!signer && signer.checkIssued(anchor) && signer.verify(anchor.publicKey) &&
+          Date.parse(signer.validFrom) < now && now < Date.parse(signer.validTo) && certs.some((c) => c.fingerprint256 === anchor.fingerprint256),
+          { signerValidTo: signer?.validTo, wwdrInSignature: certs.some((c) => c.fingerprint256 === anchor.fingerprint256) });
+      }
+      check('signature carries the Pass Type ID cert and the WWDR cert', signers.some((s) => s.includes(`Pass Type ID: ${PASS_TYPE}`)) && signers.some((s) => /WWDR|Worldwide Developer Relations/.test(s)), signers);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     const j2 = p2.json;
     check('pass.json ids match the env and the DB row',
       j2.passTypeIdentifier === PASS_TYPE && j2.teamIdentifier === process.env.APPLE_TEAM_ID && j2.serialNumber === s2 &&
-      j2.authenticationToken === row[0].auth_token && j2.webServiceURL === `${process.env.APP_URL}/api/wallet/apple` &&
+      j2.authenticationToken === row[0].auth_token && j2.webServiceURL === `${APP_URL}/api/wallet/apple` &&
       j2.barcodes?.[0]?.message === s2 && j2.storeCard,
       { passTypeIdentifier: j2.passTypeIdentifier, teamIdentifier: j2.teamIdentifier, serialNumber: j2.serialNumber, webServiceURL: j2.webServiceURL, barcode: j2.barcodes?.[0]?.message });
     check('Luluz pass is in the A3 Hanko Seals colours', String(j2.backgroundColor).replace(/\s/g, '') === 'rgb(230,237,220)' && j2.logoText === 'LULUZ', { bg: j2.backgroundColor, logoText: j2.logoText });
@@ -238,14 +256,24 @@ async function main() {
     const nb = pushes.length;
     const t4 = await staff.req('POST', '/api/staff/luluz/ticket', { code: s4, items: [{ productId: P['Matcha latte'], qty: 2 }, { productId: P['Cookie'], qty: 1 }] });
     check('staff saves the ticket (201)', t4.status === 201, t4.body?.state);
-    const got4 = await waitForPushes(push4, 1);
-    const g = got4[0];
-    console.log(`        mock APNs got: ${JSON.stringify(pushes.slice(nb).map((p) => ({ path: p.path.slice(0, 24) + '…', topic: p.topic, body: p.body, clientCert: p.clientCert })))}`);
-    check('mock APNs got POST /3/device/<pushToken>, topic = pass type, body {}, client cert = pass cert',
-      got4.length === 1 && g.topic === PASS_TYPE && g.body === '{}' && g.clientCert === `Pass Type ID: ${PASS_TYPE}`);
-    const log4 = (await db.query(`select reason, status, error from apple_push_log where serial = $1 order by created_at`, [s4])).rows;
-    rows('apple_push_log', log4);
-    check('push recorded with APNs status 200', log4.length === 1 && log4[0].status === 200 && log4[0].reason === 'ticket');
+    if (LIVE) {
+      const log4 = await waitForLog(s4, 1);
+      rows('apple_push_log', log4);
+      check('real APNs answered the push: 400 BadDeviceToken (cert and topic accepted; 403 = bad cert, 0 = no connection)',
+        log4.length === 1 && log4[0].reason === 'ticket' && badToken(log4[0]), log4[0]);
+      const dropped = (await db.query('select count(*)::int as n from apple_devices where device_library_id = $1', [dev4])).rows[0].n;
+      const again = await anon.req('POST', regUrl(dev4, s4), { pushToken: push4 }, auth(tok4));
+      check('the dead test token unregistered the device; it registers again (201)', dropped === 0 && again.status === 201, { deviceLeft: dropped, reRegister: again.status });
+    } else {
+      const got4 = await waitForPushes(push4, 1);
+      const g = got4[0];
+      console.log(`        mock APNs got: ${JSON.stringify(pushes.slice(nb).map((p) => ({ path: p.path.slice(0, 24) + '…', topic: p.topic, body: p.body, clientCert: p.clientCert })))}`);
+      check('mock APNs got POST /3/device/<pushToken>, topic = pass type, body {}, client cert = pass cert',
+        got4.length === 1 && g.topic === PASS_TYPE && g.body === '{}' && g.clientCert === `Pass Type ID: ${PASS_TYPE}`);
+      const log4 = (await db.query(`select reason, status, error from apple_push_log where serial = $1 order by created_at`, [s4])).rows;
+      rows('apple_push_log', log4);
+      check('push recorded with APNs status 200', log4.length === 1 && log4[0].status === 200 && log4[0].reason === 'ticket');
+    }
     const list1 = await anon.req('GET', `${WS}/devices/${dev4}/registrations/${PASS_TYPE}?passesUpdatedSince=${tag0}`);
     check('device asks what changed: this pass, with a newer tag', list1.status === 200 && list1.body.serialNumbers.includes(s4) && BigInt(list1.body.lastUpdated) > BigInt(tag0), list1.body);
     const after = await getPass(s4, tok4, { 'if-modified-since': lm0 });
@@ -294,31 +322,51 @@ async function main() {
     const tok7 = await tokenOf(s7);
     const push7 = crypto.randomBytes(32).toString('hex'); const pushGone = `${GONE_PREFIX}${crypto.randomBytes(30).toString('hex')}`;
     const reg7 = await anon.req('POST', regUrl(DEV('b'), s7), { pushToken: push7 }, auth(tok7));
-    const regG = await anon.req('POST', regUrl(DEV('c'), s7), { pushToken: pushGone }, auth(tok7));
-    check('two devices hold the pass (one will answer 410 like a deleted pass)', reg7.status === 201 && regG.status === 201, [reg7.status, regG.status]);
+    if (LIVE) {
+      // Only the mock can answer 410 on request, so live mode has one device and no 410 test.
+      check('a device holds the pass', reg7.status === 201, reg7.status);
+    } else {
+      const regG = await anon.req('POST', regUrl(DEV('c'), s7), { pushToken: pushGone }, auth(tok7));
+      check('two devices hold the pass (one will answer 410 like a deleted pass)', reg7.status === 201 && regG.status === 201, [reg7.status, regG.status]);
+    }
     const t7 = await staff.req('POST', '/api/staff/luluz/ticket', { code: s7, items: [{ productId: P['Iced matcha'], qty: 8 }] });
     check('ticket of 8 matcha (201)', t7.status === 201 && t7.body.state.rewardReady === true, t7.body?.state);
-    const g7a = await waitForPushes(push7, 1); await waitForPushes(pushGone, 1);
-    const goneLeft = (await db.query('select count(*)::int as n from apple_devices where device_library_id = $1', [DEV('c')])).rows[0].n;
-    check('push sent; the 410 device was dropped', g7a.length === 1 && goneLeft === 0, { pushes: g7a.length, goneDeviceLeft: goneLeft });
+    let g7a: unknown[] = [];
+    if (LIVE) {
+      const l = await waitForLog(s7, 1);
+      check('push sent: real APNs answered 400 BadDeviceToken', l.length === 1 && badToken(l[0]), l[0]);
+      const again = await anon.req('POST', regUrl(DEV('b'), s7), { pushToken: push7 }, auth(tok7));
+      check('device registers again after the dead-token drop (201)', again.status === 201, again.status);
+    } else {
+      g7a = await waitForPushes(push7, 1); await waitForPushes(pushGone, 1);
+      const goneLeft = (await db.query('select count(*)::int as n from apple_devices where device_library_id = $1', [DEV('c')])).rows[0].n;
+      check('push sent; the 410 device was dropped', g7a.length === 1 && goneLeft === 0, { pushes: g7a.length, goneDeviceLeft: goneLeft });
+    }
     const p7a = openPass((await getPass(s7, tok7)).buf);
     const st7a = field(p7a, 'stamps');
     check('pass says FREE MATCHA READY, 0 to reward', st7a?.label === 'FREE MATCHA READY' && numbers(p7a).toReward === 0, { stamps: st7a, numbers: numbers(p7a) });
     const r7 = await staff.req('POST', '/api/staff/luluz/redeem', { code: s7 });
     check('staff taps Redeem (201)', r7.status === 201, r7.body?.state);
-    const g7b = await waitForPushes(push7, 2);
     const red = (await db.query(`select r.stamps_used from redemptions r join customers c on c.id = r.customer_id where c.pass_serial = $1`, [s7])).rows;
     rows('redemptions', red);
-    const log7 = (await db.query(`select reason, status, error from apple_push_log where serial = $1 order by created_at, status`, [s7])).rows;
-    rows('apple_push_log', log7);
-    check('redemption row (8 stamps) and a second push for the redemption', red.length === 1 && red[0].stamps_used === 8 && g7b.length === 2 &&
-      log7.some((l) => l.reason === 'redemption' && l.status === 200) && log7.some((l) => l.status === 410));
+    if (LIVE) {
+      const log7 = await waitForLog(s7, 2);
+      rows('apple_push_log', log7);
+      check('redemption row (8 stamps) and a second push for the redemption (real APNs: 400 BadDeviceToken)', red.length === 1 && red[0].stamps_used === 8 &&
+        log7.some((l) => l.reason === 'redemption' && badToken(l)));
+    } else {
+      const g7b = await waitForPushes(push7, 2);
+      const log7 = (await db.query(`select reason, status, error from apple_push_log where serial = $1 order by created_at, status`, [s7])).rows;
+      rows('apple_push_log', log7);
+      check('redemption row (8 stamps) and a second push for the redemption', red.length === 1 && red[0].stamps_used === 8 && g7b.length === 2 &&
+        log7.some((l) => l.reason === 'redemption' && l.status === 200) && log7.some((l) => l.status === 410));
+    }
     const p7b = openPass((await getPass(s7, tok7)).buf);
     const st7b = field(p7b, 'stamps');
     check('after Redeem: stamps 0, had still 8, 8 to the next reward', /0 seals/.test(st7b?.value) && numbers(p7b).had === 8 && numbers(p7b).toReward === 8,
       { stamps: st7b, numbers: numbers(p7b) });
   } finally {
-    await new Promise<void>((r) => mock.close(() => r()));
+    await mock?.close();
   }
 }
 
@@ -329,6 +377,7 @@ async function cleanup() {
     const l = await db.query(`delete from apple_push_log where serial = any($1)`, [serials]);
     const m = await db.query(`delete from apple_device_log where message like $1`, [`%${RUN}%`]);
     const s = await db.query('delete from staff where name = $1', [STAFF_NAME]);
+    await clearLocalRateHits(db, BASE);
     const left = (await db.query(`select
       (select count(*) from customers where email like $1)::int as customers,
       (select count(*) from apple_registrations where serial = any($2))::int as registrations,

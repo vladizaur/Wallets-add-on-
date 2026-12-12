@@ -1,11 +1,18 @@
 import 'server-only';
 import pg from 'pg';
+import { pgConfig } from '@/supabase/pg-config.mjs';
 
-// One pool per server process. DATABASE_URL points at local Postgres now and at
-// Supabase Postgres at deploy (stage 6).
+// One pool per server process. DATABASE_URL: local Postgres, or on Vercel the
+// Supabase pooled connection string (transaction mode, port 6543). Every request
+// runs in one transaction (set local role / set_config(..., true)), so the
+// transaction pooler is safe; pg uses no named prepared statements here.
 const g = globalThis as unknown as { __walletPool?: pg.Pool };
 export const pool: pg.Pool =
-  g.__walletPool ?? (g.__walletPool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 }));
+  g.__walletPool ?? (g.__walletPool = new pg.Pool(pgConfig(process.env.DATABASE_URL, {
+    max: Number(process.env.PG_POOL_MAX || 5),
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+  })));
 
 export type Db = pg.PoolClient;
 

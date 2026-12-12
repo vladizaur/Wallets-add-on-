@@ -85,3 +85,48 @@ function sendOne(session: http2.ClientHttp2Session, topic: string, t: Target): P
     }
   });
 }
+
+/**
+ * Dashboard broadcast: push every registered device of one business, so each
+ * fetches its pass (now carrying the new NEWS field -> lock-screen message).
+ * Returns counts. Skips when Apple is not configured. Never throws.
+ */
+export async function pushAppleBroadcast(businessId: string): Promise<{ devices: number; delivered: number; failed: number; skipped?: 'not_configured' }> {
+  const cfg = appleConfig();
+  if (!cfg) return { devices: 0, delivered: 0, failed: 0, skipped: 'not_configured' };
+  try {
+    const targets: (Target & { serial: string })[] = await withPublic(async (db) =>
+      (await db.query('select serial, device_library_id, push_token from apple_business_push_targets($1, $2)', [businessId, cfg.passTypeId])).rows);
+    if (targets.length === 0) return { devices: 0, delivered: 0, failed: 0 };
+    const results: (Result & { serial: string })[] = [];
+    let session: http2.ClientHttp2Session | null = null;
+    try {
+      session = http2.connect(cfg.apnsHost, {
+        cert: cfg.signerCertPem, key: cfg.signerKeyPem, passphrase: cfg.signerKeyPassphrase,
+        ...(cfg.apnsCaPem ? { ca: cfg.apnsCaPem } : {}),
+      });
+      session.on('error', () => {});
+      const s = session;
+      // Small batches keep one HTTP/2 connection busy without flooding it.
+      for (let i = 0; i < targets.length; i += 50) {
+        const batch = targets.slice(i, i + 50);
+        const out = await Promise.all(batch.map((t) => sendOne(s, cfg.passTypeId, t)));
+        out.forEach((r, k) => results.push({ ...r, serial: batch[k].serial }));
+      }
+    } catch (e) {
+      for (const t of targets.slice(results.length)) results.push({ device: t.device_library_id, serial: t.serial, status: 0, apnsId: null, error: String(e) });
+    } finally {
+      session?.close();
+    }
+    await withPublic(async (db) => {
+      for (const r of results) {
+        await db.query('select apple_record_push($1, $2, $3, $4, $5, $6, $7)', [businessId, r.serial, r.device, 'broadcast', r.status, r.apnsId, r.error]);
+      }
+    });
+    const delivered = results.filter((r) => r.status === 200).length;
+    return { devices: results.length, delivered, failed: results.length - delivered };
+  } catch (e) {
+    console.error('[apple push] broadcast failed', e);
+    return { devices: 0, delivered: 0, failed: 0 };
+  }
+}

@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import { migrate } from './migrate.mjs';
+import { loadEnv } from './env.mjs';
+
+loadEnv();
 
 const port = Number(process.env.LOCAL_PG_PORT || 54329);
 const databaseDir = path.join(import.meta.dirname, '.local-pg');
@@ -16,7 +19,7 @@ if (fresh) await pgServer.initialise();
 await pgServer.start();
 if (fresh) await pgServer.createDatabase('wallet');
 const url = `postgres://postgres:postgres@127.0.0.1:${port}/wallet`;
-await migrate(url);
+await migrate(url, { devSeed: true });
 console.log(`local postgres ready: ${url}`);
 const stop = async () => { await pgServer.stop(); process.exit(0); };
 process.on('SIGINT', stop);

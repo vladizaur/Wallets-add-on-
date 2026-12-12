@@ -26,7 +26,11 @@ export async function pkpassForSerial(cfg: AppleConfig, serial: string): Promise
     const business = (await db.query(
       'select slug, name, latitude, longitude, max_distance_m, nearby_message from businesses where id = $1', [businessId])).rows[0];
     const state = await getCardState(db, customer.id);
-    return { customer, business, state };
+    // Latest dashboard message sent after this customer joined (see apple_pass_updated_at).
+    const news: string | null = (await db.query(
+      `select b.message from broadcasts b join customers c on c.business_id = b.business_id
+       where c.id = $1 and b.created_at > c.created_at order by b.created_at desc limit 1`, [customer.id])).rows[0]?.message ?? null;
+    return { customer, business, state, news };
   });
   if (!input) return null;
   return buildPkpass(cfg, { ...input, appUrl: appUrl() });

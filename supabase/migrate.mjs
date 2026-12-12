@@ -1,13 +1,15 @@
 // Applies supabase/migrations/*.sql in order (tracked in _migrations), then seed.sql.
-// Usage: DATABASE_URL=postgres://... node supabase/migrate.mjs
+// seed-dev.sql (dev staff PINs) only with --dev-seed AND a localhost database.
+// Usage: DATABASE_URL=postgres://... node supabase/migrate.mjs [--dev-seed]
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import { loadEnv } from './env.mjs';
+import { pgConfig } from './pg-config.mjs';
 
-export async function migrate(url) {
+export async function migrate(url, { devSeed = false } = {}) {
   const dir = path.join(import.meta.dirname, 'migrations');
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client(pgConfig(url));
   await client.connect();
   try {
     await client.query('create table if not exists _migrations (name text primary key, applied_at timestamptz default now())');
@@ -22,6 +24,13 @@ export async function migrate(url) {
     }
     await client.query(fs.readFileSync(path.join(import.meta.dirname, 'seed.sql'), 'utf8'));
     console.log('seed ok');
+    const local = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname);
+    if (devSeed && local) {
+      await client.query(fs.readFileSync(path.join(import.meta.dirname, 'seed-dev.sql'), 'utf8'));
+      console.log('dev seed ok (dev staff PINs, local only)');
+    } else if (devSeed) {
+      console.log('dev seed SKIPPED: not a localhost database');
+    }
   } finally {
     await client.end();
   }
@@ -29,5 +38,5 @@ export async function migrate(url) {
 
 if (process.argv[1] === import.meta.filename) {
   loadEnv();
-  await migrate(process.env.DATABASE_URL);
+  await migrate(process.env.DATABASE_URL, { devSeed: process.argv.includes('--dev-seed') });
 }

@@ -4,6 +4,7 @@ import { qrSvg } from '@/lib/qr';
 import { CardView } from '@/app/_components/CardView';
 import { AutoRefresh } from '@/app/_components/AutoRefresh';
 import { AppleWalletButton } from '@/app/wallet/apple/AppleWalletButton';
+import { GoogleWalletButton } from '@/app/wallet/google/GoogleWalletButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export default async function CardPage({ params }: { params: Promise<{ serial: s
         serial={customer.pass_serial} state={state} qr={qr} placeholder={business.rules_are_placeholder} />
       <div className="wallet-buttons">
         <AppleWalletButton serial={customer.pass_serial} />
-        <button className="btn wallet google" disabled title="Coming soon">Add to Google Wallet</button>
+        <GoogleWalletButton serial={customer.pass_serial} />
       </div>
       <p className="hint">Show the QR code at the counter. Keep this page: it is your card until it is in your wallet.</p>
       <AutoRefresh seconds={8} />

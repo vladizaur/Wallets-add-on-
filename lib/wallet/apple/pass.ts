@@ -11,7 +11,9 @@ export type PassBusiness = {
   max_distance_m: number | null; nearby_message: string | null;
 };
 export type PassCustomer = { pass_serial: string; name: string; auth_token: string };
-export type PassInput = { business: PassBusiness; customer: PassCustomer; state: CardState; appUrl: string };
+// news: the shop's latest dashboard message (broadcasts), shown on the back with a
+// changeMessage, so a new one shows on the lock screen when the pass updates.
+export type PassInput = { business: PassBusiness; customer: PassCustomer; state: CardState; appUrl: string; news?: string | null };
 
 export function buildPassJson(cfg: AppleConfig, p: PassInput) {
   const design = designFor(p.business.slug);
@@ -38,13 +40,18 @@ export function buildPassJson(cfg: AppleConfig, p: PassInput) {
     sharingProhibited: true,
     barcodes: [{ format: 'PKBarcodeFormatQR', message: serial, messageEncoding: 'iso-8859-1', altText: i.serialLabel }],
     barcode: { format: 'PKBarcodeFormatQR', message: serial, messageEncoding: 'iso-8859-1', altText: i.serialLabel },
-    storeCard: design.fields(i),
+    storeCard: withNews(design.fields(i), p.news),
   };
   if (lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)) {
     pass.locations = [{ latitude: lat, longitude: lon, relevantText: p.business.nearby_message ?? `${p.business.name} is nearby` }];
     pass.maxDistance = p.business.max_distance_m ?? 100;
   }
   return { pass, design, i };
+}
+
+function withNews<T extends { backFields: { key: string }[] }>(f: T, news: string | null | undefined): T {
+  if (!news) return f;
+  return { ...f, backFields: [{ key: 'news', label: 'NEWS', value: news, changeMessage: '%@' }, ...f.backFields] };
 }
 
 /** A signed .pkpass (zip of pass.json, images, manifest.json, signature). */

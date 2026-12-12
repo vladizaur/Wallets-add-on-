@@ -1,4 +1,4 @@
-// Golden asks G3, G7 (web part) and G8 (data part), run against a live app.
+// Golden asks G3, G7 (web part), G8 (data part), G5 and G6 (Google half), run against a live app.
 // Usage: npm run golden -- http://localhost:3000
 // Needs DATABASE_URL (read from .env.local) pointing at the same database the app uses.
 // It adds a throwaway staff PIN per shop and test customers (emails golden+...@example.test),
@@ -6,6 +6,9 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
 import { loadEnv } from '../../supabase/env.mjs';
+import { pgConfig } from '../../supabase/pg-config.mjs';
+import { googleAsks, startMockIfConfigured } from './google.ts';
+import { goldenLive, clearLocalRateHits } from './mode.ts';
 
 loadEnv();
 const BASE = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -13,7 +16,9 @@ const RUN = `${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`
 const STAFF_NAME = `golden-${RUN}`;
 const EMAIL = (tag: string) => `golden+${tag}-${RUN}@example.test`;
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const LIVE = goldenLive(BASE);
+const db = new pg.Client(pgConfig(process.env.DATABASE_URL));
+const googleMock = LIVE ? null : await startMockIfConfigured();
 const results: { ask: string; name: string; ok: boolean }[] = [];
 let ask = '';
 
@@ -76,7 +81,7 @@ async function main() {
     pins[slug] = String(crypto.randomInt(100000, 999999));
     await db.query(`insert into staff (business_id, name, pin_hash) values ($1, $2, crypt($3, gen_salt('bf')))`, [biz[slug], STAFF_NAME, pins[slug]]);
   }
-  console.log(`golden run ${RUN} against ${BASE} (temporary staff "${STAFF_NAME}" added to both shops)\n`);
+  console.log(`golden run ${RUN} against ${BASE}, ${LIVE ? 'live mode (real Google API)' : 'mock mode'} (temporary staff "${STAFF_NAME}" added to both shops)\n`);
 
   const luluz = new Client();
   const snaq = new Client();
@@ -209,12 +214,16 @@ async function main() {
   } finally {
     await db.query('rollback');
   }
+
+  // ---------------------------------------------------------------- G5, G6 (Google)
+  await googleAsks({ base: BASE, db, check, setAsk: (a) => { ask = a; }, signUp, cardPage, staff: { luluz, snaq }, products: P }, googleMock, LIVE);
 }
 
 async function cleanup() {
   try {
     const c = await db.query(`delete from customers where email like $1 returning pass_serial`, [`golden+%-${RUN}@example.test`]);
     const s = await db.query('delete from staff where name = $1 returning id', [STAFF_NAME]);
+    await clearLocalRateHits(db, BASE);
     const left = (await db.query(`select (select count(*) from customers where email like $1)::int as customers,
       (select count(*) from staff where name = $2)::int as staff`, [`golden+%-${RUN}@example.test`, STAFF_NAME])).rows[0];
     console.log(`\ncleanup: removed ${c.rowCount} test customers (with their tickets, items, redemptions) and ${s.rowCount} temporary staff; left behind: ${JSON.stringify(left)}`);
@@ -225,14 +234,15 @@ async function cleanup() {
 }
 
 let crashed: unknown = null;
-try { await main(); } catch (e) { crashed = e; } finally { await cleanup(); }
+try { await main(); } catch (e) { crashed = e; } finally { await cleanup(); await googleMock?.close(); }
 
 console.log('\nsummary');
-for (const a of ['G3', 'G7', 'G8']) {
+const ASKS = ['G3', 'G5', 'G6', 'G7', 'G8'];
+for (const a of ASKS) {
   const mine = results.filter((r) => r.ask === a);
   const ok = mine.length > 0 && mine.every((r) => r.ok) && !(crashed && mine.length === 0);
   console.log(`  ${a}: ${ok ? 'PASS' : 'FAIL'} (${mine.filter((r) => r.ok).length}/${mine.length} checks)`);
 }
 if (crashed) console.log('  crashed:', crashed);
-const allOk = !crashed && results.every((r) => r.ok) && ['G3', 'G7', 'G8'].every((a) => results.some((r) => r.ask === a));
+const allOk = !crashed && results.every((r) => r.ok) && ASKS.every((a) => results.some((r) => r.ask === a));
 process.exit(allOk ? 0 : 1);
