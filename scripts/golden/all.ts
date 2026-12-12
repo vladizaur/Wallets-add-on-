@@ -1,6 +1,6 @@
 // npm run golden -- http://localhost:3000
 // Runs every golden script in turn against the same live app and fails if any fails.
-// Stage 5 (Google Wallet): main chat adds its golden script to SCRIPTS.
+// run.ts also runs the Google asks (G5, G6 Google half) via google.ts.
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 

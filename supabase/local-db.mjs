@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import { migrate } from './migrate.mjs';
+import { loadEnv } from './env.mjs';
+
+loadEnv();
 
 const port = Number(process.env.LOCAL_PG_PORT || 54329);
 const databaseDir = path.join(import.meta.dirname, '.local-pg');
