@@ -15,7 +15,7 @@ Read as: "doest go off" = "goes off" (shows when you are within 100 m).
 One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) against a given URL.
 | # | What I really do | What must happen | Checked by | Pass? |
 |---|---|---|---|---|
-| G1 | Look at 3 card designs per brand in the main chat and pick one | Pictures shown; card has top counters: items had from them, items on this ticket, points to reward; stamp row; QR | user's pick, written here | |
+| G1 | Look at 3 card designs per brand in the main chat and pick one | Pictures shown; card has top counters: items had from them, items on this ticket, points to reward; stamp row; QR | user's pick, written here | PASS: Luluz A3 Hanko Seals, SNAQ B3 Counter Board (design/CHOSEN.md) |
 | G2 | Open Luluz sign-up page, type test name + email, tick consent, tap Add to Apple Wallet | customer row in Supabase; a .pkpass downloads and its signature checks out | DB row + signature check output; real iPhone open = user | |
 | G3 | Staff scanner: scan test customer's QR, pick 2 matcha + 1 cookie, save | one ticket row holding 3 items; stamps +2 (only matcha counts) | DB rows shown | |
 | G4 | Right after G3, look at the Apple pass | updated pass shows items had = 3, this ticket = 3, "6 more to a free matcha"; Apple push sent (log status 200) | pass JSON + push log; card changing on iPhone = user | |
@@ -30,7 +30,7 @@ One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) again
 ## Stages
 | # | What | Golden asks | Files | Waits on | Status | Tokens |
 |---|---|---|---|---|---|---|
-| 1 | Card looks: 3 designs per brand as pictures, user picks | G1 | design/ | brand assets (placeholders ok) | 12 designs ready (WALLET 5: A1-A3, WALLET 1: B1-B3); waiting on user pick | |
+| 1 | Card looks: 3 designs per brand as pictures, user picks | G1 | design/ | brand assets (placeholders ok) | done: user picked A3 (Luluz) + B3 (SNAQ), merged a43bd28 | |
 | 2 | Research: Romanian competition, prices, gig plan; check current iOS/Google rules for location pop-ups | G10 (+ facts for G6) | research/ | none, side by side with 1 | done, merged 2f474f8 | |
 | 3 | Core: Supabase tables, sign-up page, staff scanner with many products per ticket, rewards, web fallback card | G3, G7 (web), G8 (data) | app/, supabase/ | none | building (WALLET 7) | |
 | 4 | Apple Wallet: signed pass, update service, push, 100 m location | G2, G4, G6, G7 | app/wallet/apple/ | 1, 3, Apple certificate | waiting | |
@@ -62,11 +62,11 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 | Name | Id | Job | Branch | State |
 |---|---|---|---|---|
 | GOAL · WALLET | this chat | main | main | running |
-| WALLET 1 · card looks | local_f17aa449-d5c4-414c-8242-e52feb451502 | stage 1 (duplicate, user restarted) | claude/wallet-1-looks-3bcc70 | designs B1-B3, idle |
+| WALLET 1 · card looks | local_f17aa449-d5c4-414c-8242-e52feb451502 | stage 1 (duplicate, user restarted) | claude/wallet-1-looks-3bcc70 | copied into design/set-b, archived |
 | WALLET 2 · competitor research | local_ba0faa2d-0f13-4628-b305-2a2bac6d282e | stage 2 (duplicate, user restarted) | claude/wallet-2-research-f52dba | alternative report, not merged, idle |
 | WALLET {n} · spare (never started) | local_820a635e-35c0-48db-ac1d-66789d4cd425 | spare | wallet-3-spare | waiting |
 | WALLET {n} · spare (never started) | local_cc479f70-a537-43c5-bca6-9676f9514b03 | spare | wallet-4-spare | waiting |
-| WALLET 5 · card looks | local_ba9f15a2-32f8-497f-a732-6e7c643f5fd9 | stage 1 | claude/wallet-5-spare-fa2d71 | designs A1-A3, idle |
+| WALLET 5 · card looks | local_ba9f15a2-32f8-497f-a732-6e7c643f5fd9 | stage 1 | claude/wallet-5-spare-fa2d71 | merged, archived |
 | WALLET 6 · competitor research (done) | local_b1a8f9e6-fb41-4d7b-9912-c6d8d97991fd | stage 2 | claude/wallet-6-spare-92a356 | merged, archived |
 | WALLET 7 · core app | local_de4db5c3-ee4b-4726-8264-e4b9a4856284 | stage 3 | claude/wallet-7-spare-920d29 | building |
 | WALLET 8 · spare | local_0089f7fd-1209-479c-865d-91d3c2ae5c1a | spare | wallet-8-spare | waiting |
@@ -99,3 +99,4 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 2026-12-12: yes to all; 17 sub-chats started. 1-4 never started (folder not trusted); stages 1 and 2 moved to spares 5 and 6; 11 spares waiting (7-17).
 2026-12-12: 1/11 pass (G10). Stage 2 merged; research page published privately.
 2026-12-12: 1/11 pass. 12 designs shown to user; stage 3 started in WALLET 7.
+2026-12-12: 2/11 pass (G1, G10). Picks: Luluz A3, SNAQ B3.
