@@ -6,3 +6,6 @@ node_modules/
 .claude/settings.local.json
 *.p12
 *.pem
+
+# Apple Wallet throwaway test PKI (scripts/apple/make-test-certs.mjs)
+.apple-test-certs/
