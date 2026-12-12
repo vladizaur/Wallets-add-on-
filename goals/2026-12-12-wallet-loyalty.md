@@ -24,14 +24,14 @@ One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) again
 | G7 | Reach 8 stamps, staff taps Redeem | card says free item ready, then stamps go to 0, items-had keeps counting; redemption row | DB + pass JSON | |
 | G8 | Do G2-G4 on SNAQ Bar | SNAQ-branded card, own products and rule; SNAQ staff PIN can't see Luluz customers | pass JSON + refused request | |
 | G9 | Run G2-G8 on the live Vercel URL, then remove test data | all pass live; test rows gone | `npm run golden <url>` output | |
-| G10 | Open the research link | at least 8 competitors selling to Romania (prices, links), plus a gig plan with a price list | private artifact link shown | |
+| G10 | Open the research link | at least 8 competitors selling to Romania (prices, links), plus a gig plan with a price list | private artifact link shown | PASS: 13 competitors, gig plan; https://claude.ai/artifact/3kVLhHuYrLgtLfq5Es9Vco |
 | G11 | Owner opens dashboard | customers, tickets today, items per product, rewards given | page text shown | |
 
 ## Stages
 | # | What | Golden asks | Files | Waits on | Status | Tokens |
 |---|---|---|---|---|---|---|
 | 1 | Card looks: 3 designs per brand as pictures, user picks | G1 | design/ | brand assets (placeholders ok) | building (WALLET 5) | |
-| 2 | Research: Romanian competition, prices, gig plan; check current iOS/Google rules for location pop-ups | G10 (+ facts for G6) | research/ | none, side by side with 1 | building (WALLET 6) | |
+| 2 | Research: Romanian competition, prices, gig plan; check current iOS/Google rules for location pop-ups | G10 (+ facts for G6) | research/ | none, side by side with 1 | done, merged 2f474f8 | |
 | 3 | Core: Supabase tables, sign-up page, staff scanner with many products per ticket, rewards, web fallback card | G3, G7 (web), G8 (data) | app/, supabase/ | none | waiting | |
 | 4 | Apple Wallet: signed pass, update service, push, 100 m location | G2, G4, G6, G7 | app/wallet/apple/ | 1, 3, Apple certificate | waiting | |
 | 5 | Google Wallet: loyalty class/object, updates, location | G5, G6 | app/wallet/google/ | 1, 3, Google issuer account; side by side with 4 | waiting | |
@@ -67,7 +67,7 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 | WALLET {n} · spare (never started) | local_820a635e-35c0-48db-ac1d-66789d4cd425 | spare | wallet-3-spare | waiting |
 | WALLET {n} · spare (never started) | local_cc479f70-a537-43c5-bca6-9676f9514b03 | spare | wallet-4-spare | waiting |
 | WALLET 5 · card looks | local_ba9f15a2-32f8-497f-a732-6e7c643f5fd9 | spare | wallet-5-spare | waiting |
-| WALLET 6 · competitor research | local_b1a8f9e6-fb41-4d7b-9912-c6d8d97991fd | spare | wallet-6-spare | waiting |
+| WALLET 6 · competitor research (done) | local_b1a8f9e6-fb41-4d7b-9912-c6d8d97991fd | stage 2 | claude/wallet-6-spare-92a356 | merged, archived |
 | WALLET 7 · spare | local_de4db5c3-ee4b-4726-8264-e4b9a4856284 | spare | wallet-7-spare | waiting |
 | WALLET 8 · spare | local_0089f7fd-1209-479c-865d-91d3c2ae5c1a | spare | wallet-8-spare | waiting |
 | WALLET 9 · spare | local_356a3791-402b-4004-a53a-6bf3ef9b2cde | spare | wallet-9-spare | waiting |
@@ -84,6 +84,9 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 | The user's words | Where it goes | Done? |
 |---|---|---|
 
+## Found
+- G6: Apple `locations` + `maxDistance` 100 + `relevantText` still documented; iOS decides when. Google: use `merchantLocations` (old `locations` deprecated); Google sets radius and text. Fallback: Apple changeMessage push, Google TEXT_AND_NOTIFY (max 3 a day).
+
 ## Needs the user
 - Apple Developer account ($99/year, approval can take 1-2 days): start now, it blocks stage 4.
 - Google Pay & Wallet Console issuer account (free): blocks stage 5.
@@ -92,3 +95,4 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 ## Score log
 2026-12-12: 0/11 golden asks pass, plan only.
 2026-12-12: yes to all; 17 sub-chats started. 1-4 never started (folder not trusted); stages 1 and 2 moved to spares 5 and 6; 11 spares waiting (7-17).
+2026-12-12: 1/11 pass (G10). Stage 2 merged; research page published privately.
