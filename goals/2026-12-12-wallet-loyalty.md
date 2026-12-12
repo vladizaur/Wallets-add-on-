@@ -90,6 +90,7 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 - Wallet allows the logo only at top left; counters sit as near as Wallet allows. Monospace text and stamps must be drawn into the strip image, redrawn per stamp count.
 
 ## Needs the user
+- Run scripts/go-live.sh in the 'go live' terminal tab: Supabase connection strings, 4 PINs, Vercel sign-in (secrets typed by the user only).
 - Before go-live: change the dev staff PINs (Luluz 111111, SNAQ 222222); give the real SNAQ Bar coordinates.
 - Apple Developer account ($99/year, approval can take 1-2 days): start now, it blocks stage 4.
 - Google Pay & Wallet Console issuer account (free): blocks stage 5.
@@ -104,3 +105,4 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 2026-12-12: 3/11 pass (G1, G3, G10). Stage 3 merged; stages 4 and 5 started side by side (WALLET 8, 9).
 2026-12-12: 3/11 pass for real (G1, G3, G10); G2, G4-G8 pass locally on test cert/mocks. Stage 4 merged; stage 6 started (WALLET 10).
 2026-12-12: all 6 stages built and merged (ea54d98). Real: 3/11 (G1, G3, G10). Locally on test keys: G2, G4-G8, G11. Left: deploy (G9) and real Apple/Google keys.
+2026-12-13: Supabase project wallet-loyalty created (ref kwtczsbdxbkcnblaaesz, eu-central-1, free). Go-live script ready; waits on the user.
