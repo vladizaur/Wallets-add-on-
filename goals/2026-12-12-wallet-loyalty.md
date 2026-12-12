@@ -30,8 +30,8 @@ One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) again
 ## Stages
 | # | What | Golden asks | Files | Waits on | Status | Tokens |
 |---|---|---|---|---|---|---|
-| 1 | Card looks: 3 designs per brand as pictures, user picks | G1 | design/ | brand assets (placeholders ok) | waiting | |
-| 2 | Research: Romanian competition, prices, gig plan; check current iOS/Google rules for location pop-ups | G10 (+ facts for G6) | research/ | none, side by side with 1 | waiting | |
+| 1 | Card looks: 3 designs per brand as pictures, user picks | G1 | design/ | brand assets (placeholders ok) | building (WALLET 1) | |
+| 2 | Research: Romanian competition, prices, gig plan; check current iOS/Google rules for location pop-ups | G10 (+ facts for G6) | research/ | none, side by side with 1 | building (WALLET 2) | |
 | 3 | Core: Supabase tables, sign-up page, staff scanner with many products per ticket, rewards, web fallback card | G3, G7 (web), G8 (data) | app/, supabase/ | none | waiting | |
 | 4 | Apple Wallet: signed pass, update service, push, 100 m location | G2, G4, G6, G7 | app/wallet/apple/ | 1, 3, Apple certificate | waiting | |
 | 5 | Google Wallet: loyalty class/object, updates, location | G5, G6 | app/wallet/google/ | 1, 3, Google issuer account; side by side with 4 | waiting | |
@@ -61,6 +61,24 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 ## Chats
 | Name | Id | Job | Branch | State |
 |---|---|---|---|---|
+| GOAL · WALLET | this chat | main | main | running |
+| WALLET 1 · card looks | local_f17aa449-d5c4-414c-8242-e52feb451502 | stage 1 | wallet-1-looks | building |
+| WALLET 2 · competitor research | local_ba0faa2d-0f13-4628-b305-2a2bac6d282e | stage 2 | wallet-2-research | building |
+| WALLET 3 · spare | local_820a635e-35c0-48db-ac1d-66789d4cd425 | spare | wallet-3-spare | waiting |
+| WALLET 4 · spare | local_cc479f70-a537-43c5-bca6-9676f9514b03 | spare | wallet-4-spare | waiting |
+| WALLET 5 · spare | local_ba9f15a2-32f8-497f-a732-6e7c643f5fd9 | spare | wallet-5-spare | waiting |
+| WALLET 6 · spare | local_b1a8f9e6-fb41-4d7b-9912-c6d8d97991fd | spare | wallet-6-spare | waiting |
+| WALLET 7 · spare | local_de4db5c3-ee4b-4726-8264-e4b9a4856284 | spare | wallet-7-spare | waiting |
+| WALLET 8 · spare | local_0089f7fd-1209-479c-865d-91d3c2ae5c1a | spare | wallet-8-spare | waiting |
+| WALLET 9 · spare | local_356a3791-402b-4004-a53a-6bf3ef9b2cde | spare | wallet-9-spare | waiting |
+| WALLET 10 · spare | local_8e72e0fb-42b8-43fa-981b-198527b64ac4 | spare | wallet-10-spare | waiting |
+| WALLET 11 · spare | local_d6bca697-1a74-46f2-ad73-2ecd27ea71a0 | spare | wallet-11-spare | waiting |
+| WALLET 12 · spare | local_5e0bcb16-dec0-4b6f-a456-7a30d8c0bbc1 | spare | wallet-12-spare | waiting |
+| WALLET 13 · spare | local_cf62e409-8cf3-4e0c-a133-fb5b384b935e | spare | wallet-13-spare | waiting |
+| WALLET 14 · spare | local_09824364-7739-4b21-b35a-dfae1e2ddd43 | spare | wallet-14-spare | waiting |
+| WALLET 15 · spare | local_efcbc50f-6c87-445e-9ea8-fcc5ad094cf4 | spare | wallet-15-spare | waiting |
+| WALLET 16 · spare | local_8e4e10a7-f868-40be-8599-4655c4a552bc | spare | wallet-16-spare | waiting |
+| WALLET 17 · spare | local_2113657a-f47e-417b-b9e5-551cd9a90a4d | spare | wallet-17-spare | waiting |
 
 ## Added on the way
 | The user's words | Where it goes | Done? |
@@ -73,3 +91,4 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 
 ## Score log
 2026-12-12: 0/11 golden asks pass, plan only.
+2026-12-12: yes to all; 17 sub-chats started (2 builders + 15 spares).
