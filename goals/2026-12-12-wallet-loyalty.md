@@ -35,7 +35,7 @@ One command runs the machine-checkable ones: `npm run golden` (G2-G9, G11) again
 | 3 | Core: Supabase tables, sign-up page, staff scanner with many products per ticket, rewards, web fallback card | G3, G7 (web), G8 (data) | app/, supabase/ | none | done, merged 0a94063 (G3, G7 web 11/11, G8 data 20/20 locally) | |
 | 4 | Apple Wallet: signed pass, update service, push, 100 m location | G2, G4, G6, G7 | app/wallet/apple/ | 1, 3, Apple certificate | done with test cert + mock APNs, merged 482c96c (G2 12/12, G4 15/15, G6 4/4, G7 7/7 locally) | |
 | 5 | Google Wallet: loyalty class/object, updates, location | G5, G6 | app/wallet/google/ | 1, 3, Google issuer account; side by side with 4 | done with mock API (G5 15/15, G6 6/6 locally); branch claude/wallet-9-spare-d1163d merged by WALLET 10 | |
-| 6 | Owner dashboard, both brands set up, deploy to Vercel, live run of all asks | G8, G9, G11 | app/dashboard/, scripts/golden | 4, 5 | building (WALLET 10); main deploys after | |
+| 6 | Owner dashboard, both brands set up, deploy to Vercel, live run of all asks | G8, G9, G11 | app/dashboard/, scripts/golden | 4, 5 | built, merged ea54d98 (full local golden passes, G11 20/20); deploy + live run left | |
 
 ## Cost
 Estimate: a guess (only one past plan, no tokens per stage recorded). About 40-120M tokens in all: ~17 builder/fix chats at 2-6M each plus 15 spares at ~50k to open. Past guesses came out 2-3x low: expect the upper half.
@@ -70,8 +70,8 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 | WALLET 6 · competitor research (done) | local_b1a8f9e6-fb41-4d7b-9912-c6d8d97991fd | stage 2 | claude/wallet-6-spare-92a356 | merged, archived |
 | WALLET 7 · core app (done) | local_de4db5c3-ee4b-4726-8264-e4b9a4856284 | stage 3 | claude/wallet-7-spare-920d29 | merged, archived |
 | WALLET 8 · Apple Wallet (done) | local_0089f7fd-1209-479c-865d-91d3c2ae5c1a | stage 4 | claude/wallet-8-spare-feb8db | merged, archived |
-| WALLET 9 · Google Wallet (done) | local_356a3791-402b-4004-a53a-6bf3ef9b2cde | stage 5 | claude/wallet-9-spare-d1163d | done; archive once WALLET 10 merges it |
-| WALLET 10 · dashboard + launch | local_8e72e0fb-42b8-43fa-981b-198527b64ac4 | stage 6 + Google merge | claude/wallet-10-spare-cdb879 | building |
+| WALLET 9 · Google Wallet (done) | local_356a3791-402b-4004-a53a-6bf3ef9b2cde | stage 5 | claude/wallet-9-spare-d1163d | merged via WALLET 10, archived |
+| WALLET 10 · dashboard + launch (done) | local_8e72e0fb-42b8-43fa-981b-198527b64ac4 | stage 6 + Google merge | claude/wallet-10-spare-cdb879 | merged, archived |
 | WALLET 11 · spare | local_d6bca697-1a74-46f2-ad73-2ecd27ea71a0 | spare | wallet-11-spare | waiting |
 | WALLET 12 · spare | local_5e0bcb16-dec0-4b6f-a456-7a30d8c0bbc1 | spare | wallet-12-spare | waiting |
 | WALLET 13 · spare | local_cf62e409-8cf3-4e0c-a133-fb5b384b935e | spare | wallet-13-spare | waiting |
@@ -103,3 +103,4 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 2026-12-12: 2/11 pass (G1, G10). Picks: Luluz A3, SNAQ B3.
 2026-12-12: 3/11 pass (G1, G3, G10). Stage 3 merged; stages 4 and 5 started side by side (WALLET 8, 9).
 2026-12-12: 3/11 pass for real (G1, G3, G10); G2, G4-G8 pass locally on test cert/mocks. Stage 4 merged; stage 6 started (WALLET 10).
+2026-12-12: all 6 stages built and merged (ea54d98). Real: 3/11 (G1, G3, G10). Locally on test keys: G2, G4-G8, G11. Left: deploy (G9) and real Apple/Google keys.
