@@ -106,3 +106,8 @@ Never here: money (Apple Developer $99), passwords and keys (certificates go int
 2026-12-12: 3/11 pass for real (G1, G3, G10); G2, G4-G8 pass locally on test cert/mocks. Stage 4 merged; stage 6 started (WALLET 10).
 2026-12-12: all 6 stages built and merged (ea54d98). Real: 3/11 (G1, G3, G10). Locally on test keys: G2, G4-G8, G11. Left: deploy (G9) and real Apple/Google keys.
 2026-12-13: Supabase project wallet-loyalty created (ref kwtczsbdxbkcnblaaesz, eu-central-1, free). Go-live script ready; waits on the user.
+
+## Added (2026-12-13)
+User: "lets focus on luluz now, want a counter that will be adjustable and I want to know how many items i got from them using this style" (+ 2 brand PDFs: "lulu.z - brand identity & strategy", "Style Guide - Lulu.z").
+- A1 "adjustable" = owner sets the goal (picked "Owner sets goal"). G12: owner changes Luluz goal 8 -> 10 and reward text in /dashboard/luluz; the business row shows 10; a Luluz card redraws with 10 seals and the right "N more" line; Apple push + Google patch sent; SNAQ untouched; full golden exits 0. Stage 7, WALLET 11.
+- A2 Luluz card redrawn in the brand style, with "items from Luluz" (lifetime) clearly on the card. Waits on the PDFs: macOS blocks reading them inside WhatsApp, user saves them to Downloads. Stage 8, after A1.

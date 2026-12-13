@@ -9,3 +9,4 @@ node_modules/
 
 # Apple Wallet throwaway test PKI (scripts/apple/make-test-certs.mjs)
 .apple-test-certs/
+brand/
