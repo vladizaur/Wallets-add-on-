@@ -1,10 +1,11 @@
 // The two chosen Apple Wallet designs (design/CHOSEN.md):
-//   Luluz = A3 "Hanko Seals"   SNAQ Bar = B3 "Counter Board"
+//   lulu.z = 2 "Honeydew Kokoro" (design/luluz-brand)   SNAQ Bar = B3 "Counter Board"
 // Each design gives pass colours, the text fields, and SVGs for the strip,
 // logo and icon. The strip is redrawn for every card state (stamps can only be
 // drawn into an image in Apple Wallet), so the same numbers are ALSO put in real
 // text fields for screen readers.
 import type { CardState } from '@/lib/cardState';
+import { K, kokoroStripSvg, kokoroLogoSvg, kokoroBadgeSvg, KOKORO_LOGO_W } from './kokoro.ts';
 
 export type PassField = {
   key: string; label?: string; value: string | number;
@@ -21,14 +22,16 @@ export type DesignInput = {
 export type Design = {
   id: string;
   colors: { background: string; foreground: string; label: string };
-  logoText: string;
+  logoText?: string; // omitted when the logo image already carries the name
   description: string;
   fields(i: DesignInput): {
     headerFields: PassField[]; primaryFields: PassField[]; secondaryFields: PassField[];
     auxiliaryFields: PassField[]; backFields: PassField[];
   };
   stripSvg(i: DesignInput): string;
-  logoSvg(): string; // 50x50 viewBox
+  logoSvg(): string; // 50 pt high, logoWidth pt wide (default 50)
+  logoWidth?: number;
+  altText?(i: DesignInput): string; // barcode caption; default the card number
   iconSvg(): string; // 29x29 viewBox
 };
 
@@ -48,16 +51,6 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const STRIP_MAX_SEALS = 12;
 const seals = (needed: number) => Math.max(1, Math.min(STRIP_MAX_SEALS, needed));
 const REWARD = (s: CardState) => s.rewardText.toUpperCase();
-/** JetBrains Mono: every glyph advances 0.6 em. Largest size <= max that fits `width`. */
-function fitFont(text: string, width: number, max: number) {
-  return Math.min(max, Math.floor((width / (0.6 * Math.max(1, text.length))) * 10) / 10);
-}
-
-function lastVisit(state: CardState) {
-  if (!state.lastTicketAt) return 'New card';
-  return new Date(state.lastTicketAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Bucharest' });
-}
-
 /** Back of the pass: plain sentences, read in full by VoiceOver. */
 function backFields(i: DesignInput, itemWord: string, itemsWord: string): PassField[] {
   const s = i.state;
@@ -76,84 +69,42 @@ function backFields(i: DesignInput, itemWord: string, itemsWord: string): PassFi
   ];
 }
 
-// ---------------------------------------------------------------- Luluz A3
-const L = { bg: '#E6EDDC', ink: '#1F2E1C', red: '#C8483A', paper: '#EEF3E6', seal: '#F6EFE6' };
-
+// ---------------------------------------------------------------- lulu.z 2 Honeydew Kokoro
+// design/luluz-brand/STYLE.md + luluz-brand-2-*.png. Drawing lives in kokoro.ts so the
+// Google hero and the web card use the very same picture.
 const luluz: Design = {
-  id: 'luluz-a3-hanko-seals',
-  colors: { background: rgb(L.bg), foreground: rgb(L.ink), label: rgb(L.red) },
-  logoText: 'LULUZ',
-  description: 'Luluz matcha card',
+  id: 'luluz-2-honeydew-kokoro',
+  colors: { background: rgb(K.honeydew), foreground: rgb(K.spruce), label: rgb(K.spruce) },
+  // No logoText: the wordmark image is the logo (STYLE.md: the logo slot carries the name).
+  description: 'lulu.z matcha card',
   fields(i) {
     const s = i.state;
+    const n = seals(s.stampsNeeded);
     return {
       headerFields: [
-        { key: 'had', label: 'HAD', value: s.lifetimeItems, changeMessage: 'Items had: %@' },
         { key: 'ticket', label: 'TICKET', value: s.lastTicketItems },
-        { key: 'toReward', label: 'TO FREE', value: s.toReward },
+        { key: 'toReward', label: 'LEFT', value: s.toReward },
       ],
       primaryFields: [],
-      secondaryFields: [{
-        key: 'stamps',
-        label: s.rewardReady ? `${REWARD(s)} READY` : `${s.toReward} MORE TO A ${REWARD(s)}`,
-        value: s.rewardReady ? 'Show this at the counter' : `${s.stamps} ${plural(s.stamps, 'seal', 'seals')} so far`,
-        changeMessage: 'Luluz: %@',
-      }],
-      auxiliaryFields: [{ key: 'lastVisit', label: 'LAST VISIT', value: lastVisit(s), textAlignment: 'PKTextAlignmentRight' }],
+      secondaryFields: [
+        { key: 'had', label: 'ITEMS FROM LULU.Z', value: s.lifetimeItems, changeMessage: 'Items had: %@' },
+        {
+          key: 'stamps',
+          label: s.rewardReady ? `${REWARD(s)} READY` : `${s.toReward} MORE TO A ${REWARD(s)}`,
+          value: s.rewardReady ? 'Show this at the counter' : `${Math.min(s.stamps, n)} of ${n} seals`,
+          textAlignment: 'PKTextAlignmentRight',
+          changeMessage: 'lulu.z: %@',
+        },
+      ],
+      auxiliaryFields: [],
       backFields: backFields(i, 'matcha', 'matchas'),
     };
   },
-  stripSvg(i) {
-    const s = i.state;
-    const n = seals(s.stampsNeeded);
-    const filled = Math.min(s.stamps, n);
-    const x0 = 12, w = STRIP_W - 24, gap = 4;
-    const cell = (w - gap * (n - 1)) / n;
-    // The seal is 15 px at up to 10 boxes and shrinks with the box after that (12 boxes: ~11 px).
-    const r = Math.min(15, cell / 2 - 1.5);
-    const ring = r - 3, lz = Math.round((11 * r) / 15 * 10) / 10;
-    let boxes = '';
-    for (let k = 0; k < n; k++) {
-      const x = x0 + k * (cell + gap);
-      const cx = x + cell / 2, cy = 62;
-      boxes += `<rect x="${x.toFixed(1)}" y="32" width="${cell.toFixed(1)}" height="58" rx="3" fill="${L.paper}" stroke="${L.ink}" stroke-opacity="0.45" stroke-width="1"/>`;
-      boxes += `<text x="${(x + 4).toFixed(1)}" y="43" ${FONT} font-size="8" fill="${L.ink}" fill-opacity="0.6">${String(k + 1).padStart(2, '0')}</text>`;
-      if (k < filled) {
-        const rot = ((k * 37) % 17) - 8; // fixed, hand-stamped tilt
-        boxes += `<g transform="rotate(${rot} ${cx.toFixed(1)} ${cy})">` +
-          `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${r.toFixed(1)}" fill="${L.red}"/>` +
-          `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${ring.toFixed(1)}" fill="none" stroke="${L.seal}" stroke-opacity="0.55" stroke-width="1"/>` +
-          `<text x="${cx.toFixed(1)}" y="${(cy + lz * 0.36).toFixed(1)}" ${FONT} font-weight="700" font-size="${lz}" fill="${L.seal}" text-anchor="middle">Lz</text></g>`;
-      }
-    }
-    let lines = '';
-    for (let y = 104; y <= 142; y += 9) lines += `<line x1="0" y1="${y}" x2="${STRIP_W}" y2="${y}" stroke="${L.ink}" stroke-opacity="0.07"/>`;
-    // The foot shares its line with the "filled/n" counter on the right: shrink to fit, never clip.
-    const counter = `${filled}/${n}`;
-    const room = w - 0.6 * 11 * counter.length - 10;
-    let footText = s.rewardReady ? `${REWARD(s)} READY · SHOW AT COUNTER` : `${n} SEALS = ${REWARD(s)}`;
-    if (s.rewardReady && fitFont(footText, room, 11) < 8) footText = `${REWARD(s)} READY`;
-    const footSize = fitFont(footText, room, 11);
-    const foot = `<text x="12" y="122" ${FONT} font-weight="700" font-size="${footSize}" fill="${s.rewardReady ? L.red : L.ink}">${esc(footText)}</text>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${STRIP_W}" height="${STRIP_H}" viewBox="0 0 ${STRIP_W} ${STRIP_H}">` +
-      `<rect width="${STRIP_W}" height="${STRIP_H}" fill="${L.bg}"/>${lines}` +
-      `<text x="12" y="17" ${FONT} font-size="9" letter-spacing="1" fill="${L.ink}" fill-opacity="0.75">LULUZ · PIATA AMZEI · MATCHA CARD</text>` +
-      `<line x1="12" y1="24" x2="${STRIP_W - 12}" y2="24" stroke="${L.red}" stroke-width="1" stroke-dasharray="3 3"/>` +
-      boxes + foot +
-      `<text x="${STRIP_W - 12}" y="122" ${FONT} font-weight="700" font-size="11" fill="${L.red}" text-anchor="end">${counter}</text>` +
-      `</svg>`;
-  },
-  logoSvg() {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50">` +
-      `<rect x="3" y="3" width="44" height="44" rx="10" fill="${L.ink}"/>` +
-      `<path d="M15 35 C15 22 24 14 37 13 C37 27 29 35 15 35 Z" fill="#CFE3B4"/>` +
-      `<path d="M15 35 C21 28 27 23 33 18" stroke="${L.ink}" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
-  },
-  iconSvg() {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="29" height="29" viewBox="0 0 50 50">` +
-      `<rect width="50" height="50" fill="${L.ink}"/>` +
-      `<path d="M13 37 C13 22 23 13 38 12 C38 28 29 37 13 37 Z" fill="#CFE3B4"/></svg>`;
-  },
+  stripSvg(i) { return kokoroStripSvg(i.state); },
+  logoWidth: KOKORO_LOGO_W,
+  logoSvg() { return kokoroLogoSvg(); },
+  iconSvg() { return kokoroBadgeSvg(29); },
+  altText(i) { return `Scan at the counter · ${i.serialLabel}`; },
 };
 
 // ---------------------------------------------------------------- SNAQ B3

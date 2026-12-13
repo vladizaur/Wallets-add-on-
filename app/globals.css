@@ -99,3 +99,21 @@ a { color: inherit; }
 .sent { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sent li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } }
+
+/* lulu.z card: "2 Honeydew Kokoro" (design/luluz-brand/STYLE.md). Only the lulu.z page uses kk-*. */
+.kk-card { background: var(--kk-honeydew); color: var(--kk-spruce); border-radius: 22px; padding: 16px 16px 18px;
+  font-family: var(--kk-body), ui-sans-serif, sans-serif; box-shadow: 0 10px 30px rgba(27,86,50,.14); }
+.kk-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.kk-wordmark { height: 28px; width: auto; display: block; }
+.kk-heads { display: flex; gap: 18px; text-align: right; }
+.kk-head, .kk-field { display: grid; gap: 2px; }
+.kk-lbl { font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.kk-val { font-size: 1.15rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.kk-head .kk-val { font-size: 1.35rem; }
+.kk-strip { display: block; width: calc(100% + 32px); height: auto; margin: 0 -16px; }
+.kk-fields { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 8px; }
+.kk-field.right { text-align: right; }
+.kk-status { font-size: .82rem; margin: 0 0 14px; opacity: .8; }
+.kk-qr-wrap { background: #fff; color: var(--kk-spruce); border-radius: 14px; padding: 14px; display: grid; justify-items: center; gap: 4px; }
+.kk-cta { font-family: var(--kk-cta), sans-serif; text-transform: uppercase; letter-spacing: .22em; font-size: .72rem; margin-top: 4px; }
+.kk-qr-wrap .holder { color: var(--kk-spruce); opacity: .75; }

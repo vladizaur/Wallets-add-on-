@@ -3,9 +3,15 @@ import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 
 // Renders the design SVGs to PNG in Node (no Python, works on Vercel serverless).
-// The bundled font is JetBrains Mono (SIL OFL, see assets/fonts/OFL.txt).
+// Bundled fonts (all SIL OFL, licences beside them in assets/fonts): JetBrains Mono
+// (OFL.txt) for SNAQ; Fraunces, Urbanist and Josefin Sans for lulu.z (OFL-*.txt).
 const FONT_DIR = path.join(process.cwd(), 'lib', 'wallet', 'apple', 'assets', 'fonts');
-const FONT_FILES = ['JetBrainsMono_400Regular.ttf', 'JetBrainsMono_700Bold.ttf'].map((f) => path.join(FONT_DIR, f));
+const FONT_FILES = [
+  'JetBrainsMono_400Regular.ttf', 'JetBrainsMono_700Bold.ttf',
+  'Fraunces_600_SOFT100_opsz144.ttf',
+  'Urbanist_400Regular.ttf', 'Urbanist_600SemiBold.ttf', 'Urbanist_700Bold.ttf',
+  'JosefinSans_400Regular.ttf', 'JosefinSans_600SemiBold.ttf',
+].map((f) => path.join(FONT_DIR, f));
 let checked = false;
 function fonts(): string[] {
   if (!checked) {

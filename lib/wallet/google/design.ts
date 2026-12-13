@@ -1,6 +1,6 @@
 // What the Google Wallet card holds, built from the chosen designs (design/CHOSEN.md):
-// Luluz = A3 Hanko Seals (washi paper, red seals), SNAQ = B3 Counter Board (red card,
-// yellow board with counter tiles). Mapping per design/google-luluz-map.png and
+// lulu.z = 2 Honeydew Kokoro (design/luluz-brand: honeydew card, the Apple strip drawing as
+// the hero), SNAQ = B3 Counter Board (red card, yellow board with counter tiles). Mapping per design/google-luluz-map.png and
 // design/set-b/snaq-google.png. Pure functions: no I/O, easy to test.
 import type { CardState } from '../../cardState';
 import { classId, objectId, type GoogleConfig } from './config';
@@ -22,10 +22,12 @@ export type GoogleCustomer = { name: string; pass_serial: string };
 export type GoogleLook = {
   programName: string;
   background: string;   // hexBackgroundColor (Google picks the text colour)
-  hero: 'hanko' | 'board' | 'dots';
+  hero: 'kokoro' | 'hanko' | 'board' | 'dots';
+  headers?: { had: string; ticket: string; to_free: string }; // textModulesData headers
 };
 const LOOKS: Record<string, GoogleLook> = {
-  luluz: { programName: 'Matcha stamps', background: '#F4EEDF', hero: 'hanko' }, // A3 washi paper
+  luluz: { programName: 'Matcha seals', background: '#ebf6ec', hero: 'kokoro', // 2 Honeydew Kokoro
+    headers: { had: 'ITEMS', ticket: 'TICKET', to_free: 'LEFT' } },
   snaq: { programName: 'SNAQ Points', background: '#C8251D', hero: 'board' },    // B3 red card
 };
 export const lookFor = (b: GoogleBusiness): GoogleLook =>
@@ -41,6 +43,9 @@ export function nextRewardLine(state: CardState): string {
 
 export function heroUrl(cfg: GoogleConfig, b: GoogleBusiness, s: CardState): string {
   const q = new URLSearchParams({ s: String(s.stamps), n: String(s.stampsNeeded), h: String(s.lifetimeItems), t: String(s.lastTicketItems) });
+  // The Kokoro hero also prints the reward; v names the drawing so pictures cached for a
+  // year under an older look are never reused.
+  if (lookFor(b).hero === 'kokoro') { q.set('r', s.rewardText); q.set('v', 'k2'); }
   return `${base(cfg)}/api/wallet/google/img/hero/${b.slug}?${q}`;
 }
 
@@ -75,6 +80,8 @@ export function buildClass(cfg: GoogleConfig, b: GoogleBusiness) {
   };
 }
 
+const H = (b: GoogleBusiness) => lookFor(b).headers ?? { had: 'HAD', ticket: 'TICKET', to_free: 'TO FREE' };
+
 export function buildObject(cfg: GoogleConfig, b: GoogleBusiness, c: GoogleCustomer, s: CardState) {
   return {
     id: objectId(cfg, c.pass_serial),
@@ -85,15 +92,17 @@ export function buildObject(cfg: GoogleConfig, b: GoogleBusiness, c: GoogleCusto
     loyaltyPoints: { label: 'Stamps', balance: { string: `${s.stamps} / ${s.stampsNeeded}` } },
     secondaryLoyaltyPoints: { label: 'Next reward', balance: { string: nextRewardLine(s) } },
     textModulesData: [
-      { id: 'had', header: 'HAD', body: String(s.lifetimeItems) },
-      { id: 'ticket', header: 'TICKET', body: String(s.lastTicketItems) },
-      { id: 'to_free', header: 'TO FREE', body: String(s.toReward) },
+      { id: 'had', header: H(b).had, body: String(s.lifetimeItems) },
+      { id: 'ticket', header: H(b).ticket, body: String(s.lastTicketItems) },
+      { id: 'to_free', header: H(b).to_free, body: String(s.toReward) },
     ],
     barcode: { type: 'QR_CODE', value: c.pass_serial, alternateText: formatSerial(c.pass_serial) },
     heroImage: {
       sourceUri: { uri: heroUrl(cfg, b, s) },
       contentDescription: {
-        defaultValue: { language: 'en', value: `${s.stamps} of ${s.stampsNeeded} stamps. ${nextRewardLine(s)}.` },
+        defaultValue: { language: 'en', value: lookFor(b).hero === 'kokoro'
+          ? `${s.lifetimeItems} items from ${b.name} so far. ${Math.min(s.stamps, s.stampsNeeded)} of ${s.stampsNeeded} seals. ${nextRewardLine(s)}.`
+          : `${s.stamps} of ${s.stampsNeeded} stamps. ${nextRewardLine(s)}.` },
       },
     },
     linksModuleData: {
