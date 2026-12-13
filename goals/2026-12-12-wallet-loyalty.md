@@ -114,3 +114,4 @@ User: "lets focus on luluz now, want a counter that will be adjustable and I wan
 - A2 Luluz card redrawn in the brand style, with "items from Luluz" (lifetime) clearly on the card. Waits on the PDFs: macOS blocks reading them inside WhatsApp, user saves them to Downloads. Stage 8, after A1.
 - A3 (2026-12-13) User: "also save work here undere separate output files for each client - https://github.com/vladizaur/Wallets-add-on-". Done locally: clients/luluz, clients/snaq (d21f25e); origin set. Pushed after the user fixed access. The repo is public; brand PDFs are kept out (brand/ ignored).
 - A2 looks: 3 designs (1 Spruce Ritual, 2 Honeydew Kokoro, 3 Tile Wall) merged 6868e19; waiting on the user's pick.
+- A2 pick: user chose "2 Honeydew Kokoro". G13: the real lulu.z pass (strip in .pkpass, Google image, web card) is drawn in Honeydew Kokoro at goals 8 and 10, name 'lulu.z', brand colours from STYLE.md; SNAQ unchanged; full golden exit 0. Stage 8 build, WALLET 13.
