@@ -24,6 +24,7 @@ export function buildPassJson(cfg: AppleConfig, p: PassInput) {
   };
   const lat = p.business.latitude == null ? null : Number(p.business.latitude);
   const lon = p.business.longitude == null ? null : Number(p.business.longitude);
+  const altText = design.altText ? design.altText(i) : i.serialLabel;
   const pass: Record<string, unknown> = {
     formatVersion: 1,
     passTypeIdentifier: cfg.passTypeId,
@@ -31,15 +32,15 @@ export function buildPassJson(cfg: AppleConfig, p: PassInput) {
     serialNumber: serial,
     organizationName: p.business.name,
     description: design.description,
-    logoText: design.logoText,
+    ...(design.logoText ? { logoText: design.logoText } : {}),
     backgroundColor: design.colors.background,
     foregroundColor: design.colors.foreground,
     labelColor: design.colors.label,
     webServiceURL: cfg.webServiceURL,
     authenticationToken: p.customer.auth_token,
     sharingProhibited: true,
-    barcodes: [{ format: 'PKBarcodeFormatQR', message: serial, messageEncoding: 'iso-8859-1', altText: i.serialLabel }],
-    barcode: { format: 'PKBarcodeFormatQR', message: serial, messageEncoding: 'iso-8859-1', altText: i.serialLabel },
+    barcodes: [{ format: 'PKBarcodeFormatQR', message: serial, messageEncoding: 'iso-8859-1', altText }],
+    barcode: { format: 'PKBarcodeFormatQR', message: serial, messageEncoding: 'iso-8859-1', altText },
     storeCard: withNews(design.fields(i), p.news),
   };
   if (lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)) {
@@ -60,7 +61,7 @@ export function buildPkpass(cfg: AppleConfig, p: PassInput): Buffer {
   const files = new Map<string, Buffer>();
   files.set('pass.json', Buffer.from(JSON.stringify(pass, null, 2)));
   for (const [n, b] of cachedPngSet(design.id, 'icon', design.iconSvg(), 29)) files.set(n, b);
-  for (const [n, b] of cachedPngSet(design.id, 'logo', design.logoSvg(), 50)) files.set(n, b);
+  for (const [n, b] of cachedPngSet(design.id, 'logo', design.logoSvg(), design.logoWidth ?? 50)) files.set(n, b);
   for (const [n, b] of pngSet('strip', design.stripSvg(i), STRIP_W)) files.set(n, b);
   const manifest = manifestFor(files);
   const signature = signManifest(manifest, {

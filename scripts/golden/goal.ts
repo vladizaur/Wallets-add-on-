@@ -86,9 +86,9 @@ async function signUp(slug: string, tag: string) {
 const goalOf = async (slug: string): Promise<Goal> =>
   (await db.query('select id, stamps_needed, reward_text, goal_updated_at from businesses where slug = $1', [slug])).rows[0];
 
-/** Seal boxes drawn on the Luluz strip (one 58 px tall paper box per seal) and the red seals stamped in them. */
-const sealSlots = (svg: string) => (svg.match(/<rect [^>]*height="58"/g) ?? []).length;
-const sealsStamped = (svg: string) => (svg.match(/<g transform="rotate/g) ?? []).length;
+/** Seals drawn on the lulu.z Kokoro strip (one per stamp needed, the last is the rose reward seal) and the filled ones. */
+const sealSlots = (svg: string) => (svg.match(/class="seal /g) ?? []).length;
+const sealsStamped = (svg: string) => (svg.match(/class="seal filled"/g) ?? []).length;
 
 async function main() {
   console.log(`goal golden run ${RUN} against ${BASE}${LIVE ? ' (live mode: refusals only)' : ''}\n`);
@@ -193,10 +193,10 @@ async function main() {
     const { svgToPng } = await import('../../lib/wallet/apple/images.ts');
     const state = { lifetimeItems: 7, lastTicketItems: 7, stamps: 7, stampsNeeded: 10, toReward: 3, rewardReady: false, rewardText: NEW_REWARD,
       stampItemLabel: 'matcha', rewardsRedeemed: 0, lastTicketAt: new Date().toISOString() };
-    const svg = designFor('luluz').stripSvg({ businessName: 'Luluz', state, serial: sa, serialLabel: sa, customerName: 'Golden Goal a', cardUrl: '' });
+    const svg = designFor('luluz').stripSvg({ businessName: 'lulu.z', state, serial: sa, serialLabel: sa, customerName: 'Golden Goal a', cardUrl: '' });
     const same = !!strip && svgToPng(svg, STRIP_W * 2).equals(strip);
-    check('card A strip: the PNG in the pass is this drawing: 10 seal boxes, 7 stamped, "7/10", "10 SEALS = MATCHA + COOKIE"',
-      same && sealSlots(svg) === 10 && sealsStamped(svg) === 7 && svg.includes('7/10') && svg.includes('10 SEALS = MATCHA + COOKIE'),
+    check('card A strip: the PNG in the pass is this drawing: 10 seals, 7 filled, "10 SEALS = 1 MATCHA + COOKIE"',
+      same && sealSlots(svg) === 10 && sealsStamped(svg) === 7 && svg.includes('10 SEALS = 1 MATCHA + COOKIE'),
       { stripBytes: strip?.length, samePng: same, sealSlots: sealSlots(svg), stamped: sealsStamped(svg) });
 
     const gobj = google.store.loyaltyObject.get(oid);

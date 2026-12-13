@@ -230,7 +230,10 @@ async function main() {
       j2.authenticationToken === row[0].auth_token && j2.webServiceURL === `${APP_URL}/api/wallet/apple` &&
       j2.barcodes?.[0]?.message === s2 && j2.storeCard,
       { passTypeIdentifier: j2.passTypeIdentifier, teamIdentifier: j2.teamIdentifier, serialNumber: j2.serialNumber, webServiceURL: j2.webServiceURL, barcode: j2.barcodes?.[0]?.message });
-    check('Luluz pass is in the A3 Hanko Seals colours', String(j2.backgroundColor).replace(/\s/g, '') === 'rgb(230,237,220)' && j2.logoText === 'LULUZ', { bg: j2.backgroundColor, logoText: j2.logoText });
+    check('lulu.z pass is in the 2 Honeydew Kokoro colours, named "lulu.z", logo image only', String(j2.backgroundColor).replace(/\s/g, '') === 'rgb(235,246,236)' &&
+      String(j2.foregroundColor).replace(/\s/g, '') === 'rgb(27,86,50)' && String(j2.labelColor).replace(/\s/g, '') === 'rgb(27,86,50)' &&
+      j2.organizationName === 'lulu.z' && j2.logoText === undefined,
+      { bg: j2.backgroundColor, fg: j2.foregroundColor, label: j2.labelColor, org: j2.organizationName, logoText: j2.logoText });
     const sz = [pngSize(p2.files.get('strip.png')), pngSize(p2.files.get('strip@2x.png')), pngSize(p2.files.get('strip@3x.png'))];
     check('strip image drawn in Node at 375x144 (@1x/@2x/@3x)', sz[0]?.w === 375 && sz[0]?.h === 144 && sz[1]?.w === 750 && sz[2]?.w === 1125, sz);
     check('new card: had 0 / ticket 0 / 8 to reward in real text fields', JSON.stringify(numbers(p2)) === JSON.stringify({ had: 0, ticket: 0, toReward: 8 }), numbers(p2));
@@ -282,7 +285,7 @@ async function main() {
     const n4 = numbers(p4);
     check('served pass JSON: had 3 / ticket 3 / 6 to reward', n4.had === 3 && n4.ticket === 3 && n4.toReward === 6, n4);
     const st = field(p4, 'stamps');
-    check('stamps field changed and carries a changeMessage', /6 MORE/.test(st?.label) && /2 seals/.test(st?.value) && /%@/.test(st?.changeMessage ?? ''), st);
+    check('stamps field changed and carries a changeMessage', /6 MORE/.test(st?.label) && /^2 of 8 seals$/.test(st?.value) && /%@/.test(st?.changeMessage ?? ''), st);
     check('strip image redrawn for the new state', p4.files.get('strip@2x.png')!.compare(openPass(before.buf).files.get('strip@2x.png')!) !== 0);
     const lm1 = after.headers.get('last-modified') ?? '';
     const later = new Date(Date.parse(lm1) + 60_000).toUTCString();
@@ -363,7 +366,7 @@ async function main() {
     }
     const p7b = openPass((await getPass(s7, tok7)).buf);
     const st7b = field(p7b, 'stamps');
-    check('after Redeem: stamps 0, had still 8, 8 to the next reward', /0 seals/.test(st7b?.value) && numbers(p7b).had === 8 && numbers(p7b).toReward === 8,
+    check('after Redeem: stamps 0, had still 8, 8 to the next reward', /^0 of 8 seals$/.test(st7b?.value) && numbers(p7b).had === 8 && numbers(p7b).toReward === 8,
       { stamps: st7b, numbers: numbers(p7b) });
   } finally {
     await mock?.close();

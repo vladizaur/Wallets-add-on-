@@ -4,10 +4,10 @@
 insert into businesses (slug, name, brand, stamps_needed, reward_text, stamp_item_label,
                         latitude, longitude, max_distance_m, nearby_message, rules_are_placeholder)
 values
-  ('luluz', 'Luluz',
-   '{"bg":"#E9F0DF","fg":"#1F3B1C","accent":"#5E8C31","logoText":"Luluz","tagline":"matcha · Amzei"}',
+  ('luluz', 'lulu.z',
+   '{"bg":"#ebf6ec","fg":"#1b5632","accent":"#8ecb97","logoText":"lulu.z","tagline":"matcha · Amzei"}',
    8, 'free matcha', 'matcha',
-   44.4447, 26.0975, 100, 'Come try a matcha at Luluz', true),
+   44.4447, 26.0975, 100, 'Come try a matcha at lulu.z', true),
   ('snaq', 'SNAQ Bar',
    '{"bg":"#1B1B1B","fg":"#FFF4E0","accent":"#FF6A1A","logoText":"SNAQ","tagline":"burgers · Bucharest"}',
    8, 'free burger', 'burger',
