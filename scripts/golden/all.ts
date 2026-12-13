@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 const BASE = process.argv[2] ?? 'http://localhost:3000';
-const SCRIPTS = ['run.ts', 'apple-golden.ts', 'dashboard.ts'];
+const SCRIPTS = ['run.ts', 'apple-golden.ts', 'dashboard.ts', 'goal.ts'];
 
 const outcome: [string, boolean][] = [];
 for (const s of SCRIPTS) {

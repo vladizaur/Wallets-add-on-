@@ -6,6 +6,8 @@ import { brandStyle } from '@/app/_components/brand';
 import { OwnerLogin } from './OwnerLogin';
 import { BroadcastBox } from './BroadcastBox';
 import { LogoutButton } from './LogoutButton';
+import { GoalForm } from './GoalForm';
+import { GOAL_MIN, GOAL_MAX, REWARD_TEXT_MAX } from '@/lib/cardState';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +52,14 @@ export default async function DashboardPage({ params }: { params: Promise<{ busi
             {s.products.map((p) => <tr key={p.name}><td>{p.name}</td><td>{p.today}</td><td>{p.total}</td></tr>)}
           </tbody>
         </table>
+      </section>
+
+      <section className="panel">
+        <h2>Reward goal</h2>
+        <p className="muted">Now: {b.stamps_needed} stamps = 1 {b.reward_text}. A change redraws every card in
+          Apple Wallet and Google Wallet. Cards that already have enough stamps can claim the reward at once.</p>
+        <GoalForm slug={slug} stampsNeeded={b.stamps_needed} rewardText={b.reward_text}
+          min={GOAL_MIN} max={GOAL_MAX} textMax={REWARD_TEXT_MAX} />
       </section>
 
       <section className="panel">

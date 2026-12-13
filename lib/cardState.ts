@@ -87,3 +87,22 @@ export async function getCardState(db: Db, customerId: string): Promise<CardStat
     lastTicketAt: r.last_ticket_at ? new Date(r.last_ticket_at).toISOString() : null,
   });
 }
+
+// ---- The owner's goal (set in /dashboard/<shop>) --------------------------------
+export const GOAL_MIN = 4;
+export const GOAL_MAX = 12;          // the Apple strips and the Google hero lay out 12 at most
+export const REWARD_TEXT_MAX = 24;   // fits the Luluz strip foot and the "N more to a …" line
+
+export type GoalInput = { stampsNeeded: number; rewardText: string };
+
+/** Checks an owner's goal form. Returns the clean values, or a message to show. */
+export function parseGoal(raw: { stampsNeeded?: unknown; rewardText?: unknown }): GoalInput | { error: string } {
+  const n = typeof raw.stampsNeeded === 'string' && raw.stampsNeeded.trim() !== '' ? Number(raw.stampsNeeded) : raw.stampsNeeded;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < GOAL_MIN || n > GOAL_MAX) {
+    return { error: `Stamps needed must be a whole number from ${GOAL_MIN} to ${GOAL_MAX}.` };
+  }
+  const text = typeof raw.rewardText === 'string' ? raw.rewardText.replace(/\s+/g, ' ').trim() : '';
+  if (!text) return { error: 'Write the reward, for example "free matcha".' };
+  if (text.length > REWARD_TEXT_MAX) return { error: `Keep the reward under ${REWARD_TEXT_MAX + 1} characters.` };
+  return { stampsNeeded: n, rewardText: text };
+}

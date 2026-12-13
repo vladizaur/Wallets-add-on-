@@ -44,6 +44,14 @@ const rgb = (hex: string) => {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 };
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+/** The owner picks 4..12 stamps (lib/cardState.ts GOAL_MIN/GOAL_MAX); strips draw up to 12. */
+const STRIP_MAX_SEALS = 12;
+const seals = (needed: number) => Math.max(1, Math.min(STRIP_MAX_SEALS, needed));
+const REWARD = (s: CardState) => s.rewardText.toUpperCase();
+/** JetBrains Mono: every glyph advances 0.6 em. Largest size <= max that fits `width`. */
+function fitFont(text: string, width: number, max: number) {
+  return Math.min(max, Math.floor((width / (0.6 * Math.max(1, text.length))) * 10) / 10);
+}
 
 function lastVisit(state: CardState) {
   if (!state.lastTicketAt) return 'New card';
@@ -87,7 +95,7 @@ const luluz: Design = {
       primaryFields: [],
       secondaryFields: [{
         key: 'stamps',
-        label: s.rewardReady ? 'FREE MATCHA READY' : `${s.toReward} MORE TO A FREE MATCHA`,
+        label: s.rewardReady ? `${REWARD(s)} READY` : `${s.toReward} MORE TO A ${REWARD(s)}`,
         value: s.rewardReady ? 'Show this at the counter' : `${s.stamps} ${plural(s.stamps, 'seal', 'seals')} so far`,
         changeMessage: 'Luluz: %@',
       }],
@@ -97,10 +105,13 @@ const luluz: Design = {
   },
   stripSvg(i) {
     const s = i.state;
-    const n = Math.max(1, Math.min(10, s.stampsNeeded));
+    const n = seals(s.stampsNeeded);
     const filled = Math.min(s.stamps, n);
     const x0 = 12, w = STRIP_W - 24, gap = 4;
     const cell = (w - gap * (n - 1)) / n;
+    // The seal is 15 px at up to 10 boxes and shrinks with the box after that (12 boxes: ~11 px).
+    const r = Math.min(15, cell / 2 - 1.5);
+    const ring = r - 3, lz = Math.round((11 * r) / 15 * 10) / 10;
     let boxes = '';
     for (let k = 0; k < n; k++) {
       const x = x0 + k * (cell + gap);
@@ -110,22 +121,26 @@ const luluz: Design = {
       if (k < filled) {
         const rot = ((k * 37) % 17) - 8; // fixed, hand-stamped tilt
         boxes += `<g transform="rotate(${rot} ${cx.toFixed(1)} ${cy})">` +
-          `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="15" fill="${L.red}"/>` +
-          `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="12" fill="none" stroke="${L.seal}" stroke-opacity="0.55" stroke-width="1"/>` +
-          `<text x="${cx.toFixed(1)}" y="${cy + 4}" ${FONT} font-weight="700" font-size="11" fill="${L.seal}" text-anchor="middle">Lz</text></g>`;
+          `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${r.toFixed(1)}" fill="${L.red}"/>` +
+          `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${ring.toFixed(1)}" fill="none" stroke="${L.seal}" stroke-opacity="0.55" stroke-width="1"/>` +
+          `<text x="${cx.toFixed(1)}" y="${(cy + lz * 0.36).toFixed(1)}" ${FONT} font-weight="700" font-size="${lz}" fill="${L.seal}" text-anchor="middle">Lz</text></g>`;
       }
     }
     let lines = '';
     for (let y = 104; y <= 142; y += 9) lines += `<line x1="0" y1="${y}" x2="${STRIP_W}" y2="${y}" stroke="${L.ink}" stroke-opacity="0.07"/>`;
-    const foot = s.rewardReady
-      ? `<text x="12" y="122" ${FONT} font-weight="700" font-size="11" fill="${L.red}">FREE MATCHA READY · SHOW AT COUNTER</text>`
-      : `<text x="12" y="122" ${FONT} font-weight="700" font-size="11" fill="${L.ink}">${n} SEALS = 1 MATCHA ON US</text>`;
+    // The foot shares its line with the "filled/n" counter on the right: shrink to fit, never clip.
+    const counter = `${filled}/${n}`;
+    const room = w - 0.6 * 11 * counter.length - 10;
+    let footText = s.rewardReady ? `${REWARD(s)} READY · SHOW AT COUNTER` : `${n} SEALS = ${REWARD(s)}`;
+    if (s.rewardReady && fitFont(footText, room, 11) < 8) footText = `${REWARD(s)} READY`;
+    const footSize = fitFont(footText, room, 11);
+    const foot = `<text x="12" y="122" ${FONT} font-weight="700" font-size="${footSize}" fill="${s.rewardReady ? L.red : L.ink}">${esc(footText)}</text>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${STRIP_W}" height="${STRIP_H}" viewBox="0 0 ${STRIP_W} ${STRIP_H}">` +
       `<rect width="${STRIP_W}" height="${STRIP_H}" fill="${L.bg}"/>${lines}` +
       `<text x="12" y="17" ${FONT} font-size="9" letter-spacing="1" fill="${L.ink}" fill-opacity="0.75">LULUZ · PIATA AMZEI · MATCHA CARD</text>` +
       `<line x1="12" y1="24" x2="${STRIP_W - 12}" y2="24" stroke="${L.red}" stroke-width="1" stroke-dasharray="3 3"/>` +
       boxes + foot +
-      `<text x="${STRIP_W - 12}" y="122" ${FONT} font-weight="700" font-size="11" fill="${L.red}" text-anchor="end">${filled}/${n}</text>` +
+      `<text x="${STRIP_W - 12}" y="122" ${FONT} font-weight="700" font-size="11" fill="${L.red}" text-anchor="end">${counter}</text>` +
       `</svg>`;
   },
   logoSvg() {
@@ -163,7 +178,7 @@ const snaq: Design = {
       secondaryFields: [{
         key: 'stamps',
         label: 'NEXT REWARD',
-        value: s.rewardReady ? 'FREE BURGER READY' : `${s.toReward} MORE TO A FREE BURGER`,
+        value: s.rewardReady ? `${REWARD(s)} READY` : `${s.toReward} MORE TO A ${REWARD(s)}`,
         changeMessage: 'SNAQ Bar: %@',
       }],
       auxiliaryFields: [{ key: 'member', label: 'MEMBER', value: `#${i.serial.slice(-4)}`, textAlignment: 'PKTextAlignmentRight' }],
@@ -178,9 +193,9 @@ const snaq: Design = {
   },
   stripSvg(i) {
     const s = i.state;
-    const n = Math.max(1, Math.min(10, s.stampsNeeded));
+    const n = seals(s.stampsNeeded);
     const filled = Math.min(s.stamps, n);
-    const cell = (STRIP_W - 24) / n;
+    const cell = (STRIP_W - 24) / n; // 12 stamps: 29 px cells for 26 px stamps
     let stamps = '';
     for (let k = 0; k < n; k++) {
       const cx = (12 + cell * (k + 0.5)).toFixed(1);
