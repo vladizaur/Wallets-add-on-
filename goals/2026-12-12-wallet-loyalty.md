@@ -116,3 +116,4 @@ User: "lets focus on luluz now, want a counter that will be adjustable and I wan
 - A2 looks: 3 designs (1 Spruce Ritual, 2 Honeydew Kokoro, 3 Tile Wall) merged 6868e19; waiting on the user's pick.
 - A2 pick: user chose "2 Honeydew Kokoro". G13: the real lulu.z pass (strip in .pkpass, Google image, web card) is drawn in Honeydew Kokoro at goals 8 and 10, name 'lulu.z', brand colours from STYLE.md; SNAQ unchanged; full golden exit 0. Stage 8 build, WALLET 13.
 - A2 DONE: merged bfcaf1a (G13 19/19; full golden 173 PASS 0 FAIL, exit 0, per WALLET 13). SNAQ byte-identical. Not yet on the live site (go-live pending).
+- 2026-12-14 go-live prep (WALLET 14, merged): Supabase 14 tables + seed, no dev PINs; Vercel project wallet-loyalty (prj_3bgmlH7CUlMeQxO4ugDohFPiyYQu) git-linked, APP_URL https://wallet-loyalty-vladizaur.vercel.app; go-live.sh checks each answer. Open: Vercel login protection is on for .vercel.app.
